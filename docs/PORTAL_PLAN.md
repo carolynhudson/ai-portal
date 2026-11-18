@@ -8962,3 +8962,14 @@ the picker, never a silent move). _store now writes harness configs
 0600 (they carry keys). mesh_sync is idempotent (second apply =
 changed:false). Read-path law carried to the harness: opencode riding
 mesh/auto cannot load, unload, or reconfigure a router. 23 tests.
+
+**6.14.1zzzg -- mesh apply reaches the harness host homes**
+The owner's lesson: 'open in opencode' shows what the SEEDED host
+directory holds (OPENCODE_CONFIG_DIR=state/harness/host-4096) - the
+terminal XDG config is a different reader. mesh_sync now applies to
+mesh_targets(): the XDG home + OPENCODE_CONFIG_DIR when visible +
+every seeded state/harness/host-*/opencode.json (unseeded dirs are
+not readers, never fabricated). The host config survives the seed
+(seed rewrites plugins + injects portal-memory mcp, preserves
+providers/model). 24 tests. Note: restarting ai-harness disconnects
+the live agent session - the agent runs on its own host.

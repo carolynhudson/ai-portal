@@ -355,6 +355,32 @@ def test_mesh_sync_refuses_unknown_posture(tmp_path):
     assert not out["ok"] and "posture" in out["error"]
 
 
+def test_mesh_sync_reaches_the_harness_host_homes(tmp_path, monkeypatch):
+    # the 'open in opencode' lesson: the host reads its SEEDED directory,
+    # not the XDG one - apply must reach every reader
+    from app.core import paths
+    hosts = tmp_path / "state" / "harness"
+    (hosts / "host-4096").mkdir(parents=True)
+    (hosts / "host-4096" / "opencode.json").write_text(json.dumps({
+        "provider": {"llamacpp": {"keep": True}},
+        "model": "llamacpp/ukisai/Swift",
+        "mcp": {"portal-memory": {"keep": True}},
+    }), encoding="utf-8")
+    (hosts / "host-1234").mkdir()  # never seeded: not a reader
+    monkeypatch.setattr(paths, "STATE", tmp_path / "state")
+    monkeypatch.setenv("AIPP_LLM_GATEWAY_TOKEN", "gw-token-hosts")
+    out = agentconfig.mesh_sync(oc_dir=None, base_url="http://127.0.0.1:8090/llm")
+    assert out["ok"]
+    paths_written = [w["path"] for w in out["targets"]]
+    assert str(hosts / "host-4096" / "opencode.json") in paths_written
+    assert not (hosts / "host-1234" / "opencode.json").exists()
+    data = json.loads((hosts / "host-4096" / "opencode.json").read_text(encoding="utf-8"))
+    assert data["provider"]["llamacpp"] == {"keep": True}
+    assert data["mcp"] == {"portal-memory": {"keep": True}}
+    assert data["model"] == "llamacpp/ukisai/Swift"
+    assert "mesh" in data["provider"] and "auto" in data["provider"]["mesh"]["models"]
+
+
 def test_mesh_route_requires_auth_and_writes_on_apply():
     from app.core import config as cfg
     from fastapi.testclient import TestClient

@@ -300,6 +300,25 @@ def mesh_config(gateway_base: str, token: str, ids: Sequence[str],
     return cfg
 
 
+def mesh_targets() -> list[Path]:
+    """Every opencode config home this box reads: the terminal one, plus
+    every portal-managed harness host home (state/harness/host-*), plus
+    OPENCODE_CONFIG_DIR when the process can see it. The harness host
+    sees EXACTLY its seeded directory - applying the mesh provider to
+    the XDG config alone never reaches the 'open in opencode' page."""
+    from . import paths
+    out = [_default_dirs()[1]]
+    env = (os.environ.get("OPENCODE_CONFIG_DIR") or "").strip()
+    if env:
+        p = Path(env)
+        if p not in out:
+            out.append(p)
+    hosts = paths.STATE / "harness"
+    if hosts.is_dir():
+        out += sorted(d for d in hosts.glob("host-*") if (d / "opencode.json").exists())
+    return out
+
+
 def mesh_sync(oc_dir: Path | None = None, base_url: str | None = None,
               posture: str = "project", ids: Sequence[str] | None = None) -> dict[str, Any]:
     """Point opencode at the MESH GATEWAY: writes the 'mesh' provider
@@ -307,24 +326,35 @@ def mesh_sync(oc_dir: Path | None = None, base_url: str | None = None,
     auto + every mesh id). The operator's router provider, mcp block,
     and default model all survive (_merge_top replaces only 'mesh').
     Read-path law: opencode riding the gateway can never load, unload,
-    or reconfigure a router - mutation stays the owner's lane."""
+    or reconfigure a router - mutation stays the owner's lane.
+    Applies to EVERY config home the box reads (mesh_targets): terminal
+    opencode AND the portal-managed harness hosts."""
     if posture not in POSTURES:
         return {"ok": False, "error": f"unknown posture {posture!r}; the choices are {', '.join(POSTURE_CHOICES)}"}
     from . import meshllm  # lazy: agentconfig stays light for the read lanes
-    oc_dir = oc_dir or _default_dirs()[1]
     if not base_url:
         base_url = f"http://127.0.0.1:{_portal_port()}/llm"
     model_ids = list(ids or [])
     if "auto" not in model_ids:
         model_ids.insert(0, "auto")
-    oc_path = oc_dir / "opencode.json"
-    existing, err = _load(oc_path)
-    if err:
-        return {"ok": False, "error": err}
-    generated = mesh_config(base_url, meshllm.gateway_token(), model_ids, posture)
-    changed = _store(oc_path, _merge_top(existing or {}, generated))
+    dirs = [oc_dir] if oc_dir else mesh_targets()
+    written: list[dict[str, Any]] = []
+    for d in dirs:
+        oc_path = d / "opencode.json"
+        # a harness home that was never seeded is not a reader: don't
+        # fabricate configs for hosts that do not exist
+        if d != _default_dirs()[1] and not (d / "opencode.json").exists():
+            continue
+        existing, err = _load(oc_path)
+        if err:
+            return {"ok": False, "error": err}
+        generated = mesh_config(base_url, meshllm.gateway_token(), model_ids, posture)
+        changed = _store(oc_path, _merge_top(existing or {}, generated))
+        written.append({"path": str(oc_path), "changed": changed})
     return {"ok": True, "baseURL": base_url,
-            "opencode": {"path": str(oc_path), "changed": changed,
+            "targets": written,
+            "opencode": {"path": (written[0]["path"] if written else ""),
+                         "changed": any(w["changed"] for w in written),
                          "models": len(model_ids), "posture": posture}}
 
 
