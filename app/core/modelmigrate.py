@@ -626,6 +626,57 @@ def _write_ledger(plan: dict, dest: Path) -> list:
     return files
 
 
+def adopt_renames(models: list[dict] | None = None, log=None) -> list[dict]:
+    """Owner-renamed directories keep their ledger (the DavidAU-adjacent
+    lesson, 2026-11-18: `mv` on a model dir left the placement ledger
+    pointing at names that no longer exist — inventory errors). The row
+    keyed on the old name is a lie; the FILE SET proves the new home:
+    a ledger row whose dir vanished, whose model files live in exactly
+    ONE scanned library directory, is RE-KEYED — id, dir, file paths,
+    provenance ride, and personalities, model configs, and the presets
+    header follow with the migration lane's rewrite. Zero homes or
+    several homes: the row is LEFT ALONE — a rename is proven, never
+    guessed. Idempotent: adopted rows point at live dirs and skip.
+    """
+    if models is None:
+        models, _ = modelindex.scan_library()
+    if log is None:
+        log = lambda s: db.event("models", "rename-adopt", s)  # noqa: E731
+    byfile: dict[str, set] = {}
+    for m in models:
+        if m.get("source") != "library":
+            continue
+        p = Path(m.get("path") or "")
+        if p.parent.parent == paths.LLAMA_MODELS:
+            byfile.setdefault(p.name, set()).add(p.parent.name)
+    adopted: list[dict] = []
+    conn = db._conn()
+    for row in conn.execute("SELECT id, dir, role_files FROM models").fetchall():
+        old_dir = Path(row["dir"])
+        if old_dir.exists():
+            continue
+        names = json.loads(row["role_files"] or "{}").get("files") or []
+        if not names:
+            continue
+        homes = set.intersection(*[byfile.get(n, set()) for n in names])
+        if len(homes) != 1:
+            continue  # proven, never guessed: 0 homes = deleted, 2+ = ambiguous
+        new_id = homes.pop()
+        new_dir = paths.LLAMA_MODELS / new_id
+        conn.execute("UPDATE models SET id = ?, dir = ?, updated_at = ? WHERE id = ?",
+                     (new_id, str(new_dir), time.time(), row["id"]))
+        for f in conn.execute("SELECT path FROM model_files WHERE path LIKE ?",
+                              (str(old_dir) + "%",)).fetchall():
+            conn.execute("UPDATE model_files SET path = ? WHERE path = ?",
+                         (str(new_dir / Path(f["path"]).name), f["path"]))
+        conn.commit()
+        refs = _rewrite_refs(row["id"], new_id, log)
+        _update_presets(row["id"], new_id, log)
+        adopted.append({"from": row["id"], "to": new_id, "rewrote": refs["rewrote"]})
+        log(f"adopted rename: {row['id']} -> {new_id} (file set proven)")
+    return adopted
+
+
 def _rewrite_refs(cache_id: str, new_id: str, log) -> dict:
     """Personalities and model configs that named the cache id now name the
     library directory. The rewrite is surgical: every other entry is left

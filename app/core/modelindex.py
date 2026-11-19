@@ -1128,6 +1128,18 @@ def rescan(models_dir: Path | None = None, budget_bytes: int | None = None,
         conn.execute(_INSERT_SQL, _row_values(_est_row(m, est, fits)))
     conn.commit()
     n = conn.execute("SELECT COUNT(*) FROM model_index").fetchone()[0]
+    # owner-rename adoption: `mv` on a model directory leaves the placement
+    # ledger naming dirs that no longer exist (inventory errors); the file
+    # set proves the new home and the ledger is re-keyed (modelmigrate law)
+    try:
+        from . import modelmigrate
+        for a in modelmigrate.adopt_renames(models):
+            problems.append({"kind": "rename-adopted", "path": str(paths.LLAMA_MODELS / a["to"]),
+                             "id": a["to"],
+                             "note": f"ledger re-keyed from {a['from']} (you renamed the dir)"})
+    except Exception as e:  # noqa: BLE001 -- a stalled adoption is DATA, not a crash
+        problems.append({"kind": "rename-adopt-failed", "path": str(paths.LLAMA_MODELS),
+                         "note": f"{type(e).__name__}: {e}"})
     # A cache id that will not load its own file is a problem the index can name
     # without asking the network (modelindex.id_round_trip).
     sib = cache_sibling_map(models)
