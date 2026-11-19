@@ -658,6 +658,13 @@ def _cached_commit(repo_dir: Path) -> str | None:
         except OSError:
             continue
         if not _COMMIT_RE.match(commit):
+            # ref-name-keyed snapshots (measured: all-MiniLM stores its
+            # revision dir AS "main"): the name is proven by the dir
+            # existing, which is exactly what the caller will resolve
+            if commit and (repo_dir / "snapshots" / commit).is_dir():
+                if f.name == "main":
+                    return commit
+                fallback = fallback or commit
             continue
         if f.name == "main":
             return commit

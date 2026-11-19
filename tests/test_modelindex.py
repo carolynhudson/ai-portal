@@ -1300,6 +1300,28 @@ def test_the_quant_tag_is_read_the_way_llama_cpp_reads_it(tmp_path):
     assert sorted(m["id"] for m in models) == ["org/Odd-GGUF:F16", "org/Odd-GGUF:Q4_K_M"]
 
 
+def test_ref_name_keyed_snapshots_resolve(tmp_path):
+    """Measured (all-MiniLM on this box): the hub stores some repos with the
+    snapshot directory NAMED BY THE REF ("main"), not by a commit hash. The
+    resolver accepts a ref value that names an existing snapshot dir — the
+    same proof the caller uses; a ref naming NOTHING stays a no-ref."""
+    hub = tmp_path / "hub"
+    _hub_repo(hub, "sentence-transformers/Embed-LM", "main",
+              {"embed-Q8_0.gguf": _KV})
+    models, problems = mi.scan_cache(hub)
+    assert not [p for p in problems if p["kind"] == "no-ref"], problems
+    assert any("Embed-LM" in str(m.get("id")) for m in models), models
+    # the lying ref: names a snapshot that does not exist -> no-ref stands
+    hub2 = tmp_path / "hub2"
+    snap = _hub_repo(hub2, "org/Ghost", "deadbeef" * 5, {"m.gguf": _KV},
+                     refs=None)
+    (hub2 / "models--org--Ghost" / "refs").mkdir(parents=True)
+    (hub2 / "models--org--Ghost" / "refs" / "main").write_text("main\n")
+    _models, problems = mi.scan_cache(hub2)
+    assert [p for p in problems if p["kind"] == "no-ref"], \
+        "a ref pointing at nothing must not be resolved by hope"
+
+
 def test_only_the_revision_refs_names_is_scanned(tmp_path):
     """A stale snapshot directory is not a second model.
 
