@@ -112,6 +112,36 @@ def rows_by_id() -> dict[str, dict]:
 
 # ---------------------------------------------------------------- naming
 
+def test_author_names_over_the_safety_cap_recanonicalize_to_the_dir(tmp_path):
+    """The DavidAU lesson (live, 2026-11-18): a 65-char author filename
+    overflowed the 64-char safety cap and REFUSED a clean 15 GB migration.
+    The destination directory carries the identity (the router names models
+    by directory), so an overlong file name recanonicalizes to
+    "<dest>.gguf" - shard markers and sidecar prefixes ride; the source
+    name survives in index metadata."""
+    hub = hub_root()
+    long_name = "L3.2-8X3B-MOE-Dark-Champion-Inst-18.4B-uncen-ablit_D_AU-Q6_k.gguf"
+    assert len(long_name) == 65  # one over the cap; the live name
+    seed(hub, "DavidAU/LongName-GGUF",
+         [long_name, "mmproj-" + "z" * 60 + ".gguf"])
+    index_all(hub)
+    plan = mm.plan_for("DavidAU/LongName-GGUF")
+    assert not plan["problems"], plan["problems"]
+    by_role = {f["role"]: f for f in plan["files"]}
+    name = by_role["model"]["name"]
+    # the recanonicalized name: bounded, .gguf, and headed by the
+    # destination directory's identity (the router's model id is the DIR;
+    # a truncation that sheds the quant tail loses nothing structural)
+    assert len(name) <= 64 and name.endswith(".gguf")
+    assert name.startswith(plan["dest_name"][:12])
+    # the mmproj sidecar keeps its router-parsed prefix and the cap
+    assert by_role["mmproj"]["name"].startswith("mmproj-")
+    assert len(by_role["mmproj"]["name"]) <= 64
+    mm.apply(plan)
+    dest = Path(plan["dest"])
+    assert (dest / name).is_file()
+
+
 def test_one_directory_per_quant_named_base_dash_quant(tmp_path):
     """The depth law made manifest: llama.cpp gives a directory ONE model id
     (the last .gguf iterated wins), so quants live in sibling directories,

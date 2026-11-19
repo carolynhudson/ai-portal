@@ -371,6 +371,32 @@ def _file_op(p: Path, role: str, dest: Path, dev_lib: int,
              used: dict[str, str], problems: list[str]) -> dict:
     src = _resolve_src(p)
     final = migrate_name(p.name, role)
+    if not _DIR_RE.match(final):
+        # The author's name overflows the 64-char safety cap. The
+        # DESTINATION DIRECTORY carries the identity (one directory per
+        # quant; the router names the model by directory), so the file is
+        # recanonicalized to "<dest>" form: shard markers ride, sidecar
+        # prefixes ride (mmproj/draft are router-parsed names), the source
+        # name survives in index metadata.
+        marker = re.search(r"\d{5}-of-\d{5}", p.name)
+        if role == "mmproj":
+            stem = f"mmproj-{dest.name}"
+        elif role in ("draft", "draft-rename"):
+            stem = f"mtp-{dest.name}"
+        elif marker:
+            stem = f"{dest.name}-{marker.group(0)}"
+        else:
+            stem = dest.name
+        cand = f"{stem}.gguf"
+        if not _DIR_RE.match(cand) and not marker:
+            # the DESTINATION dir name can itself be long: bound the stem
+            # so the file fits the cap (the mmproj/mtp prefixes ride at
+            # the head). Never truncate a shard name - the 00001-of-0000N
+            # markers are structural and a shared truncation collides.
+            stem = stem[:58].rstrip("-._")
+            cand = f"{stem}.gguf"
+        if _DIR_RE.match(cand):
+            final = cand
     op = {"src": str(src), "link_src": str(p), "name": final,
           "role": role, "size": src.stat().st_size if src.exists() else -1,
           "mode": "copy", "problem": "", "staged": "", "exists": None,
