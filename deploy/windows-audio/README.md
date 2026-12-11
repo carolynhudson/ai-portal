@@ -1,4 +1,4 @@
-# audio forge - Windows remote backend (RainbowBlock.local)
+# audio forge - Windows remote backend (rainbowblock.home.lan)
 
 The Windows half of the audio-forge plan (`docs/AUDIO_FORGE_PROPOSAL.md`):
 a ComfyUI **stable-audio-3** backend plus a deterministic DSP editing lane,
@@ -74,18 +74,18 @@ C:\forge\venv\Scripts\python.exe -m pip install soundfile soxr
 elevated steps must have run (a headless UAC prompt dies with "The operation
 was canceled by the user" - run them from an elevated shell).
 
-## Verify from the portal (halo.local)
+## Verify from the portal (halo.home.lan)
 
 ```bash
-curl -s http://RainbowBlock.local:8097/health         # tools, VRAM MiB, ops, contract, ladder
-curl -s http://RainbowBlock.local:8188/system_stats   # the shared engine
+curl -s http://rainbowblock.home.lan:8097/health         # tools, VRAM MiB, ops, contract, ladder
+curl -s http://rainbowblock.home.lan:8188/system_stats   # the shared engine
 ```
 
 To point the portal's own agent at the door, add an MCP row (the portal's
 config, not a UI page):
 
 ```json
-"audio-mcp": { "type": "remote", "url": "http://RainbowBlock.local:8097/mcp" }
+"audio-mcp": { "type": "remote", "url": "http://rainbowblock.home.lan:8097/mcp" }
 ```
 
 No token: the door is unauthenticated by law and the firewall scopes it to the
@@ -203,9 +203,16 @@ What is engine-specific, so it is the swap:
 - **VRAM units**: ComfyUI's `/system_stats` reports **bytes**; the door
   converts to MiB once, in `engine_status`, and the gates assert the MiB range.
 - **ComfyUI has no authentication**; inbound 8097 (and 8188) are firewalled to
-  the portal IP alone. The rule pins the **IP**, not `halo.local`: a name rule
+  the portal IP alone. The rule pins the **IP**, not `halo.home.lan`: a name rule
   freezes the IP it resolved at add time and breaks silently when the lease
   moves.
+- **Names**: use the router DNS names - `halo.home.lan` (portal),
+  `rainbowblock.home.lan` (this node). Measured 2026-12-11: `*.home.lan` answers
+  with one clean A record, while `*.local` answers with a **global IPv6 first**
+  (`halo.local` -> `2601:602:...` then `192.168.1.228`) and Windows prefers
+  IPv6 - that is the stall. Machine settings still pin the static-lease **IP**
+  (`192.168.1.228` in every firewall rule): a name rule freezes the IP it
+  resolved at add time, and the firewall does not speak mDNS.
 - **File encoding**: every `.ps1` here is pure ASCII, no BOM, LF, PS 5.1
   syntax only - the portal test (`tests/test_windows_audio.py`) keeps it true.
 - **Licensing**: the Comfy-Org stable-audio-3 repacks are public, no HF login

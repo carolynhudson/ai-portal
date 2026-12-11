@@ -249,8 +249,34 @@ def test_the_mesh_registration_ships_with_the_kit():
         assert needle in readme, f"the mesh registration section lost {needle!r}"
     assert "192.168.1.228" in readme
     assert "0 cards" in readme, "the open card half is stated, not hidden"
-    assert "http://RainbowBlock.local:8097/mcp" in readme, (
+    assert "http://rainbowblock.home.lan:8097/mcp" in readme, (
         "the portal's MCP row is the answer to 'where do I add the door'")
+
+
+def test_the_name_law_holds_in_the_kit():
+    """Measured 2026-12-11 on this node: the router's DNS answers `*.home.lan`
+    with ONE clean A record (halo.home.lan -> 192.168.1.228,
+    rainbowblock.home.lan -> 192.168.1.25), while `*.local` answers with a
+    GLOBAL IPv6 first (halo.local -> 2601:602:... then 192.168.1.228) and
+    Windows prefers IPv6 - the stalls the owner reported. So human-facing
+    references (docs, printed guidance, the SFTP source) name `.home.lan`,
+    while machine settings keep pinning the static-lease IP: a firewall rule
+    that names a host freezes the IP it resolved at add time."""
+    texts = {}
+    for rel in ("README.md", "AUDIO_FORGE.md", "firewall_audio_mcp.ps1",
+                "verify_audio.ps1", "tools/audio_mcp.py"):
+        texts[rel] = (KIT / rel).read_text(encoding="utf-8")
+    # A .local in a HOST position is the stall (URL, ssh target, host:port). A
+    # .local in PROSE is the law explaining itself, which is what a future
+    # reader needs, so the gate is the reference, not the word.
+    hostref = re.compile(r"://[^\s\"'`)]*\.local\b|@\S*\.local\b|\b[\w.-]+\.local:\d")
+    for rel, text in texts.items():
+        hits = hostref.findall(text)
+        assert not hits, f"{rel} points at an IPv6-first .local host: {hits}"
+    assert "halo.home.lan" in texts["firewall_audio_mcp.ps1"], (
+        "the comment should name the portal the way the network resolves it")
+    assert "192.168.1.228" in texts["firewall_audio_mcp.ps1"], "the rule binds the IP"
+    assert "rainbowblock.home.lan" in texts["README.md"], "the node names itself resolvable"
 
 
 def test_the_lanes_are_declared_with_their_measured_state():

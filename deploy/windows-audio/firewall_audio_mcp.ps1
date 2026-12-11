@@ -1,12 +1,12 @@
 # firewall_audio_mcp.ps1 - scope the audio-forge door's port to the portal box
 # (self-elevates). tools\audio_mcp.py has NO authentication, like ComfyUI and the
 # image door: the firewall IS the security model. Inbound 8097 allowed ONLY from
-# halo.local. Keep the IP, never a name: a name rule freezes the IP at add time
+# halo.home.lan. Keep the IP, never a name: a name rule freezes the IP at add time
 # (IMAGE_FORGE law). NetSecurity cmdlets, NOT netsh (netsh context broken here).
 # The door answers GET /health with the engine state and the gate law, so the
 # portal reads it as a status page, and POST /mcp is the tool surface.
 param(
-    [string]$PortalIp = "192.168.1.228",   # halo.local (static lease: verify)
+    [string]$PortalIp = "192.168.1.228",   # halo.home.lan (static lease: verify)
     [int]$Port = 8097,
     [string]$RuleName = "ai-forge audio-mcp (portal only)"
 )

@@ -1,8 +1,8 @@
 # Audio Forge - game sound on the Windows node (proposal + status, 2026-12-11)
 
 The audio half of the forge plan: the portal drives a **ComfyUI stable-audio-3**
-engine plus a **deterministic DSP editing lane** on RainbowBlock.local over one
-MCP door (`http://RainbowBlock.local:8097/mcp`). Same operating shape as the
+engine plus a **deterministic DSP editing lane** on rainbowblock.home.lan over one
+MCP door (`http://rainbowblock.home.lan:8097/mcp`). Same operating shape as the
 image forge (`docs/IMAGE_FORGE_PROPOSAL.md`): one door per forge, engine
 behind a firewall gate, lease-aware idle law, autostart task, and a
 `verify_*.ps1` that is the definition of done.
@@ -196,7 +196,7 @@ card (`audio_free`). Fetch the WAV with `GET /files/<name>`.
   (`C:\forge\venv_voice\*`; MOSS pins numpy 1.26, the forge venv is numpy 2.5 /
   py3.13), each behind an audition gate (recall / low-pass / cpp).
 * **P2 (open, portal side)** - the portal consumes the door: an MCP row for the
-  portal's own agent (`{"type": "remote", "url": "http://RainbowBlock.local:8097/mcp"}`),
+  portal's own agent (`{"type": "remote", "url": "http://rainbowblock.home.lan:8097/mcp"}`),
   and the portal's game-asset pipeline (the same way it consumes the image
   forge) - requests a kind, gets the gate table + the WAV, keeps the verdict.
 * **P3 (open, mesh)** - `mesh/meshd` grows an audio lane in `normalize_cards`:
@@ -213,7 +213,7 @@ card (`audio_free`). Fetch the WAV with `GET /files/<name>`.
 
 1. **Merge and push**: `deploy/windows-audio/`, `tests/test_windows_audio.py`
    and this doc are prepared on the node's clone of `ai-portal` (remote
-   `cortana@halo.local:/home/cortana/ai-projects/ai-portal`). Node law:
+   `cortana@halo.home.lan:/home/cortana/ai-projects/ai-portal`). Node law:
    commit yes, push no - the push gate is the portal's.
 2. **P3**: approve the meshd audio-card lane (Rust, portal-owned; build with
    `cargo build --release` in `mesh/meshd`, stage with

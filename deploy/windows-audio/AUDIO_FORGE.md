@@ -1115,7 +1115,7 @@ response.
     portal kit test's PS7 ternary net (`word? word`), so the kit's prose
     avoids bare question marks and both copies stay byte-identical.
   * Portal-side and open: **P2** the portal's own MCP row
-    (`{"type": "remote", "url": "http://RainbowBlock.local:8097/mcp"}` - there
+    (`{"type": "remote", "url": "http://rainbowblock.home.lan:8097/mcp"}` - there
     is no UI page for this, it is a config row like the agent kit's `halo-kb`
     door), and a **git remote for `C:\forge\kit`** (until one exists the merge
     is a manual copy, which is how drift starts).
@@ -1132,3 +1132,15 @@ venv is numpy 2.5.4 / py3.13 / torch 2.14+cu130); torchaudio.load is banned
 (soundfile only); whisper.cpp/torchaudio need the CUDA `bin\x64` PATH prefix;
 no ffmpeg install (v6/v8 binding breakage on Halo); no secrets in files, posts,
 or logs; a gate's FAIL is a hypothesis - check the artifact before claiming.
+
+**The name law (owner 2026-12-11, measured here):** `*.home.lan` (the router's
+DNS) answers with ONE clean A record - `halo.home.lan` -> 192.168.1.228,
+`rainbowblock.home.lan` -> 192.168.1.25, `pihole.home.lan` -> 192.168.1.11 -
+while the `.local` names answer with a **global IPv6 first** (`halo.local` ->
+`2601:602:57f:ee84:...` then 192.168.1.228) and Windows prefers IPv6: that is
+the stall, not the LAN. So every human-facing reference - docs, printed
+guidance, the SFTP source in `mesh_selfheal.ps1`, the portal's MCP URL for this
+node - says `.home.lan`; machine settings keep pinning the **static-lease IP**
+(firewall rules bind `192.168.1.228`: a name rule freezes the IP it resolved at
+add time, and the firewall does not speak mDNS). `tests/test_windows_audio.py`
+gates both halves of that sentence.

@@ -168,8 +168,8 @@ if ($Gpu) {
 }
 
 Write-Host ""
-Write-Host "portal-side check (run on halo.local):" -ForegroundColor Cyan
-Write-Host "  curl.exe -s http://RainbowBlock.local:$Port/health" -ForegroundColor Cyan
-Write-Host "  and add the door to the portal's MCP list as http://RainbowBlock.local:$Port/mcp" -ForegroundColor Cyan
-Write-Host "  Test-NetConnection RainbowBlock.local -Port $Port   (run on halo.local, if enabled)" -ForegroundColor Cyan
+Write-Host "portal-side check (run on halo.home.lan):" -ForegroundColor Cyan
+Write-Host "  curl.exe -s http://rainbowblock.home.lan:$Port/health" -ForegroundColor Cyan
+Write-Host "  and add the door to the portal's MCP list as http://rainbowblock.home.lan:$Port/mcp" -ForegroundColor Cyan
+Write-Host "  Test-NetConnection rainbowblock.home.lan -Port $Port   (run on halo.home.lan, if enabled)" -ForegroundColor Cyan
 exit $fail
