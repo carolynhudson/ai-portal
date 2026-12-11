@@ -1,0 +1,5 @@
+{
+ "idle_s": 600,
+ "check_s": 10,
+ "note": "the audio door's own knobs (C:/forge/kit/tools/audio_mcp.py). idle_s: seconds of no GPU work and no queue before the door POSTs /free and hands the card back; check_s: the supervisor's poll. Leases are read read-only from C:/forge/etc/mesh_leases.json (meshd is the single writer): a committed lease with mib > 0 makes the door refuse GPU work at once."
+}

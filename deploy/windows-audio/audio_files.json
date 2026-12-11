@@ -1,0 +1,67 @@
+{
+  "_comment": [
+    "AUDIO FORGE model inventory (C:\\forge\\kit\\AUDIO_FORGE.md is the plan).",
+    "Same row schema and laws as model_files.json: public Comfy-Org HF repos, anonymous",
+    "download, 'dest' moves the landed file when the repo path is not the typed folder,",
+    "a row's path must include the ComfyUI typed folder (checkpoints, text_encoders, vae,",
+    "loras, diffusion_models, audio_encoders) or carry dest - ComfyUI lists models ONLY",
+    "inside typed folders. Nothing here is ever deleted (deletion is the owner's call).",
+    "Sizes read from the Hugging Face tree API on 2026-12-01 (bytes), not from blogs:",
+    "small_sfx 2270384940, t5gemma_b_b_ul2 1187264003, medium 9222116660.",
+    "SA3 needs ComfyUI >= 0.22.0 (this box: b5a4321, 2026-10-29). Licence: Stability AI",
+    "Community License (Comfy-Org repack, no consent gate) + Gemma ToU for t5gemma.",
+    "The qwen3.5_2b reprompt text encoder is deliberately NOT listed: contracts supply",
+    "prompts directly, so the 4 GB reprompt encoder and its VRAM are not paid for.",
+    "P1 rows (MOSS-SoundEffect-v2.0, voice engines) live in isolated venvs, not in the",
+    "ComfyUI venv (MOSS pins numpy 1.26; this venv is numpy 2.5.4 / py3.13), and are",
+    "fetched by their own lane, not by fetch_models.ps1."
+  ],
+  "audio_hf": [
+    {
+      "repo": "Comfy-Org/stable-audio-3",
+      "file": "checkpoints/stable_audio_3_small_sfx.safetensors",
+      "size_gb": 2.27,
+      "why": "P0 SFX lane: 433M, SFX-trained, up to 120 s, CPU-capable; the 9 guild-master kinds"
+    },
+    {
+      "repo": "Comfy-Org/stable-audio-3",
+      "file": "text_encoders/t5gemma_b_b_ul2.safetensors",
+      "size_gb": 1.19,
+      "why": "text encoder for ALL Stable Audio 3 workflows (sa_clip)"
+    },
+    {
+      "repo": "Comfy-Org/stable-audio-3",
+      "file": "checkpoints/stable_audio_3_medium.safetensors",
+      "size_gb": 9.22,
+      "why": "P0 quality tier: 1.4B, up to 380 s. Fit on the 11 GiB card is MEASURED in P0.2, not assumed"
+    }
+  ],
+  "audio_hf_extra": [
+    {
+      "repo": "Comfy-Org/stable-audio-3",
+      "file": "checkpoints/stable_audio_3_small_sfx_base.safetensors",
+      "size_gb": 2.27,
+      "why": "un-post-trained small-sfx: the base variant is the editing/inpainting experiment lane"
+    },
+    {
+      "repo": "Comfy-Org/stable-audio-3",
+      "file": "checkpoints/stable_audio_3_medium_base.safetensors",
+      "size_gb": 9.22,
+      "why": "un-post-trained medium: long-form edit/inpaint experiments"
+    },
+    {
+      "repo": "Comfy-Org/stable-audio-3",
+      "file": "checkpoints/stable_audio_3_small_music.safetensors",
+      "size_gb": 2.27,
+      "why": "433M music tier: UI jingles and short music loops, if the game wants them"
+    }
+  ],
+  "audio_p1_isolated": [
+    {
+      "repo": "OpenMOSS-Team/MOSS-SoundEffect-v2.0",
+      "file": "(whole repo, fetched by the P1 voice/sfx-isolated lane)",
+      "size_gb": 11.2,
+      "why": "1.3B DiT flow-matching SFX, 48 kHz, 30 s, Apache-2.0; runs in C:\\forge\\venv_moss_sfx (py3.12), int8 streaming on CUDA. Not a fetch_models.ps1 row (multi-file repo, isolated env)"
+    }
+  ]
+}

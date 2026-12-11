@@ -1,0 +1,387 @@
+{
+  "title": "Guild Master SFX test set (P0.3b)",
+  "note": "The owner's test asks, as rows: footsteps in a dungeon, sword hit/miss, magic missile cast+impact, heal, fireball cast+impact, adventurers hurt, small/large monsters hit by weapon and spell, goblin and troll idle/attack/hurt/die, and seamless ambience loops. Every row also carries the game's kind (guild-master/docs/SFX_FORGE.md: step rustle combat spell loot die shout stairs ambient) so mint_sfx.py can pick a winner per kind. The runner is audio/gm_set.py; the gates are the targets in each row, and every target is judged on the CONTRACT file (48 kHz PCM_16), not on the raw render.",
+  "style_spine": "stone dungeon, torchlit, close, dry reverb, cozy low-fi, no music, no UI beeps",
+  "negative_default": "low quality, music, melody, speech, vocals, jingles, noise hiss",
+  "negative_creature": "low quality, music, melody, words, human speech, intelligible voice",
+  "engine": {
+    "ckpt": "stable_audio_3_small_sfx.safetensors",
+    "steps": 8,
+    "cfg": 1.0,
+    "sampler": "lcm",
+    "scheduler": "simple"
+  },
+  "contract": {
+    "samplerate": 48000,
+    "subtype": "PCM_16",
+    "channels_one_shot": 1,
+    "channels_loop": 2
+  },
+  "defaults": {
+    "lufs_tol_db": 1.5,
+    "peak_max_dbfs": -0.9,
+    "peak_min_dbfs": -40.0,
+    "centroid_min_hz": 60.0,
+    "centroid_max_hz": 9000.0,
+    "onset_min": 1,
+    "attack_max_ms": 250.0,
+    "attack_dyn_db": 30.0,
+    "onset_rel": 0.35,
+    "fade_out_s": 0.012,
+    "len_tol_s": 0.30,
+    "crop_tol_s": 0.02,
+    "loop_step_db_max": -30.0,
+    "loop_level_step_db_max": 6.0,
+    "loop_join_slope_max": 2.0,
+    "loop_period_corr_min": 0.5,
+    "loop_crops": 12,
+    "loop_crop_sep_s": 0.25,
+    "loop_tie": 0.05,
+    "loop_wrap_db_max": 20.0,
+    "loop_sag_db_max": -6.0,
+    "level_flatten_default": true,
+    "level_window_s": 2.0,
+    "level_hop_s": 0.25,
+    "level_max_gain_db": 12.0,
+    "level_edge_s": 1.0,
+    "loop_len_min_frac": 0.45,
+    "loop_min_s_frac": 0.5,
+    "loop_slope_max": 2.0,
+    "side_mid_min": 0.05,
+    "lufs_spread_max_db": 4.0,
+    "lufs_spread_loops_db": 4.0,
+    "lufs_spread_kind_db": 1.0,
+    "lufs_by_kind": {
+      "step": -17.0, "rustle": -21.0, "combat": -15.0, "spell": -16.0,
+      "loot": -18.0, "die": -16.0, "shout": -15.0, "stairs": -19.0, "ambient": -22.0
+    },
+    "ladder_s": [0.1, 0.25, 0.5, 1.0, 2.0],
+    "ceiling_dbfs": -0.9,
+    "match_max_rounds": 16,
+    "max_gain_step_db": 12.0,
+    "match_tol_db": 0.35,
+    "drc_min_db": 3.0,
+    "drc_min_win_s": 0.35,
+    "drc_ratio_min": 0.025,
+    "drc_watch_ratio": 0.25,
+    "purchase_watch_db": 15.0,
+    "mix_repair": true,
+    "level_law": "The lane is kit.mix_level, not a plain normalize. The owner's ears on the 2026-12-08 listening set named the defect: 'significant overamplification clipping crackles' in the base files. Measured cause: the raw engine renders sit at -43.7..-18.5 LUFS and the old ladder's makeup gain was +10.0 dB median, +20.2 p95, +27.7 max, with 13 of 35 rows over +12 dB, one raw render written OVER 0 dBFS (a 12-sample clip run) and 6 final rows over the -0.9 ceiling. Four parts. (1) REPAIR FIRST: declick the render (a pop must clear 6 robust sigmas from the neighbour interpolation AND min_level AND a slew discontinuity over slew_min 0.6, over a run under 1.2 ms), then declip if the file arrives on the rail. Order is measured both ways on a shipped row: clean-then-louden scores 35.2, louden-then-clean 19.5, because the gain re-inflates what the repair left. (2) GAIN IN CAPPED STEPS (max_gain_step_db 12.0), so one move cannot drag a row up 27 dB. (3) SQUEEZE ONLY WHEN THE CEILING REFUSES: a lane that compresses every round reaches an EQUILIBRIUM UNDER target (measured: the set stalled at -25.06/-25.59/-25.75 LUFS against a -16.0 ask, 16 rounds, 0 progress), and a row whose peak sits at -21 dBFS can be 19.63 dB louder for free. (4) THE PRICE IS REPORTED AND GATED: lufs_out - lufs_repaired == peak_gain_db + crest_gain_db to 0.01 dB, no row at limit, max_step_db <= the cap, and drc_out_db (the asset's short-term RMS p10-p90, the spread between its loud and quiet parts) p10 >= drc_min_db 3.0 - that is the 'detail for mixing' the owner asked for. Shipped outcome at cap 12 dB / 16 rounds over the 35 rows (temp/ears31.txt): 0 at limit, |distance| 0.08 dB median / 0.30 max, per-kind spread 0.00-0.30 dB, loudest peak -0.90 dBFS, drc_out p10 3.87 dB. THE CAP COSTS ROUNDS, NEVER LOUDNESS: the same cap at 8 rounds leaves one row 6.70 dB short (a rounds exhaustion, not a crest floor), which is why match_max_rounds is 16.",
+    "calibration": "Pilot (2026-12-04, 3 rows): the peak ceiling is -0.9 dBFS because the chain styles at the contract rate and the loudness lane pulls to -0.9 - 0.1 dB is the write's own drift. LOUDNESS (measured, same day): a one-shot at a -1 dBFS peak cannot reach -16 LUFS - a boot thud reads -26.03, a 14 s dungeon drone -20.77, a creature squeal -17.00, and the spread inside one kind was 6.9-9.8 dB, so a plain normalize leaves the set not belonging to itself. The runner therefore uses kit.loudness_match, which buys the deficit back as compression and lands every asset ON target (crest 22-30 -> 15-16, cpp x0.82-1.01, set spread 0.18 dB); a peak-limited asset that the crest cannot buy stays flagged limit=True with its peak AT the ceiling, and the gate accepts that with peak >= -1.15 dBFS. lufs_by_kind is the mix ladder: a sword hit owns the mix, an ambience bed sits 6-7 dB under, footsteps and rustle quiet enough to repeat; the per-kind spread gate (lufs_spread_kind_db 1.0) is what proves a kind belongs to itself (measured run #3 re-gate: 0.00-0.34 dB). LOOPS (measured, runs #2-#4): the crop is the fix and the fade cannot rescue a bad crop, so kit.loop_close_best scores every (crop, fade) pair as max(|boundary level step| / loop_level_step_db_max, join sample step / loop_join_slope_max) and takes the lowest, breaking ties toward the LONGEST crop and then the shortest fade. loop_period_corr_min 0.5 is a floor, not a formality: at 0.25 the 'longest lag' search answered with the WHOLE CLIP on all four beds (corr 0.258/0.268/0.259/0.303) and the crop step walked out as a 9.19-30 dB thump. Scoring the fade at a FIXED crop failed twice: amb_dungeon's 0.1 s fade measured the flattest join slope (0.013) for a 9.19 dB thump where a 1.0 s fade closed at 0.8 dB; amb_cave's longest lag (13.252 s, corr 0.52) has no rung under 4.9x at all, because that crop's boundary sits 21.15 dB down. 'No crop' is a LAST RESORT, offered only when nothing reaches the floor. loop_join_slope_max 2.0 is per channel: a wide bed cancels in the mono downmix (measured per-channel/mono 1.58-1.96, amb_cave 2.74), and an equal-power crossfade of coherent material bounds its own slope at sqrt(2) (measured 1.387). The pair law's measured outcome after the flatten: amb_dungeon lag 12.492 s fade 0.25 step 0.87 dB slope 0.341 score 0.171; amb_cave 13.252 s fade 0.5 step -1.14 slope 0.315 score 0.189; amb_tavern 13.756 s fade 0.5 step 0.17 slope 0.067 score 0.034; amb_forest has NO lag at 0.5 (best 8.076 s at 0.41) so it carries loop_corr_min 0.4 and crops to that 8.076 s period (fade 1.0, step -1.7 dB, slope 0.303, score 0.283). ATTACK (one-shots): 'speaks at once' is a LEVEL question and kit.onsets measures FLUX, so the gate is kit.start_ms (first frame within attack_dyn_db 30 dB of the loudest frame) under attack_max_ms 250 - measured 0 ms for all 31 one-shots, and 150/300/600 ms when a silent head of that length is injected. sword_block is the asset that exposed it: its loudest frame is frame 0 (steel already ringing at sample 0) while its first flux onset reads 10-500 ms, and onset_rel 0.35/0.5/0.6/0.7/0.8/0.9 all returned the same 10 ms trim. BEDS: the engine's loops decay INSIDE themselves (amb_dungeon -28.48 dB of momentary loudness across its 14 s, amb_tavern -8.44, amb_cave +0.44, amb_forest -9.28), and a bed that decays inside a loop pumps every cycle, which no crop, no crossfade and no global gain can fix (loudness_match is ONE gain and a level step is a RATIO). kit.level_flatten evens the momentary loudness with ONE slow curve and the SAME gain at head and tail (a gain step between them IS the seam's level step), window_s 2.0 - measured the setting that keeps the cropped loop steady (amb_dungeon's closed loop sag: 0.99 dB at window 2.0, -8.58 at window 3.0), gain clamped to +-level_max_gain_db 12, edge 1.0 s. The law is the final file: loop_sag_db_max -6.0. TRUNCATED TAILS: fade_out_s default 0.012 is calibrated on the 112 accepted corpus rows (their measured ends run -10.75 to -82 dBFS), and the truncated_end law (ends above -30 dBFS while the last 40 ms falls 8 dB or more) caught exactly two rows in this set, step_walk_pair (tail -15.40 dB/40 ms ending at -26.25 dBFS) and troll_hurt (-10.98 at -27.85) - both are crops of a longer decay, so each carries fade_out_s 0.04, the measured rung that clears it (ends -35.81 and -33.93 dBFS) without shortening the event; a global 0.04 clears every row scanned, and stairs_stone shows the interaction (its end sits at -28.29 dBFS at fade 0.10, which fires, and -24.37 at 0.04, which does not). CENTRAL COLOUR: centroid bands are PROVISIONALLY WIDE (the engine's own colour on this box was unknown at write time); after the first full run each row's band tightens to 0.5x..2.0x of its measured centroid."
+  },
+  "kinds": [
+    {
+      "id": "step_walk",
+      "kind": "step",
+      "title": "one boot step on stone flagstone (walk)",
+      "prompt": "single heavy leather boot step on stone flagstone, scuff and heel click, dry, very short",
+      "seconds": 0.5,
+      "room": "room_small"
+    },
+    {
+      "id": "step_run",
+      "kind": "step",
+      "title": "running boots on stone, two steps",
+      "prompt": "two fast running boot steps on wet stone flags, heavy, impacts close, dry room",
+      "seconds": 0.9,
+      "room": "hallway"
+    },
+    {
+      "id": "step_sneak",
+      "kind": "step",
+      "title": "sneaking soft-soled step",
+      "prompt": "soft-soled boot step carefully placed on dusty stone, cloth and dust, quiet, close",
+      "seconds": 0.6,
+      "room": "room_small"
+    },
+    {
+      "id": "step_walk_pair",
+      "kind": "step",
+      "title": "walk cycle pair (left right) for a positional loop",
+      "prompt": "two slow armour-clad footsteps on stone floor, evenly spaced, leather creak, dry",
+      "seconds": 1.6,
+      "room": "hallway",
+      "fade_out_s": 0.04,
+      "note": "the crop of a longer render, and the 0.012 s end fade left it ending mid-decay: measured tail -15.40 dB per 40 ms ending at -26.25 dBFS, which is the truncated_end law. 0.04 s is the measured rung that clears it (end -35.81 dBFS) without touching the two steps"
+    },
+    {
+      "id": "sword_hit_monster",
+      "kind": "combat",
+      "title": "sword landing on a monster (flesh and hide)",
+      "prompt": "steel sword blade hitting a hairy beast, wet thud with a short blade ring, single hit, close",
+      "seconds": 0.6,
+      "room": "room_small"
+    },
+    {
+      "id": "sword_miss_whoosh",
+      "kind": "combat",
+      "title": "sword swinging through air and missing",
+      "prompt": "a sword swinging fast through the air, air whoosh, no impact, short, close",
+      "seconds": 0.5,
+      "room": "hallway"
+    },
+    {
+      "id": "sword_clash_shield",
+      "kind": "combat",
+      "title": "steel on wood-and-iron shield and stone",
+      "prompt": "steel sword hitting a wooden shield with an iron boss, sharp metallic ring and wood crack, single hit",
+      "seconds": 0.7,
+      "room": "room_large"
+    },
+    {
+      "id": "sword_block",
+      "kind": "combat",
+      "title": "two blades clashing in a block",
+      "prompt": "two steel sword blades clashing and sliding, bright metallic ring, spark, short",
+      "seconds": 0.7,
+      "room": "room_large"
+    },
+    {
+      "id": "missile_cast",
+      "kind": "spell",
+      "title": "magic missile being cast",
+      "prompt": "arcane hum rising into a bright crackle of magic sparks, short rising zap, fantasy",
+      "seconds": 0.9,
+      "room": "lab"
+    },
+    {
+      "id": "missile_impact",
+      "kind": "spell",
+      "title": "magic missile hitting a target",
+      "prompt": "a small magical projectile impacting stone with a bright crack and a burst of sparks, short",
+      "seconds": 0.5,
+      "room": "lab"
+    },
+    {
+      "id": "heal_cast",
+      "kind": "spell",
+      "title": "heal being cast",
+      "prompt": "warm soft magical chime swelling upward, gentle shimmer, healing spell, short, soft attack",
+      "seconds": 1.4,
+      "room": "room_large"
+    },
+    {
+      "id": "fireball_cast",
+      "kind": "spell",
+      "title": "fireball being cast (wind-up)",
+      "prompt": "fire spell charging, low rumble building into a rushing ignition whoosh, flames starting",
+      "seconds": 1.2,
+      "room": "hallway"
+    },
+    {
+      "id": "fireball_impact",
+      "kind": "spell",
+      "title": "fireball impact and explosion",
+      "prompt": "a fireball exploding against a stone wall, deep boom, fire roar and crackling, short burst",
+      "seconds": 1.2,
+      "room": "room_large"
+    },
+    {
+      "id": "adv_hurt_light",
+      "kind": "shout",
+      "title": "adventurer taking a light hit (grunt)",
+      "prompt": "one man's short grunt of pain, voiced chest-voice vocal exhale, mouth close to the mic, breath and mouth detail, single non verbal utterance, dry, very short",
+      "seconds": 0.6,
+      "room": "room_small",
+      "negative": "low quality, music, melody, words, intelligible speech, metal clink, armour, footsteps",
+      "note": "owner's ear, 2026-12-08: the adv series needs work and this row should be 'more of a vocal utterance or grunt sound'. The voice is now the FIRST noun and the armour is out of the prompt (the old row led with 'a man grunting' but carried 'armour clink', and the shipped render was clatter with a breath in it, not a grunt)"
+    },
+    {
+      "id": "adv_hurt_heavy",
+      "kind": "shout",
+      "title": "adventurer taking a heavy hit (cry)",
+      "prompt": "one man's loud open-throated cry of pain, voiced vocal shout rising then cutting off, heavy exhale after, single voice, close, non verbal, dry",
+      "seconds": 1.2,
+      "room": "room_small",
+      "negative": "low quality, music, melody, words, intelligible speech, armour clatter, collapse, footsteps",
+      "note": "owner's ear, 2026-12-08, same ask. The collapse and the chain clatter are out: die_armor is the row that owns the body hitting stone, and with both in this prompt the engine spent the window on metal"
+    },
+    {
+      "id": "mon_small_hit_weapon",
+      "kind": "combat",
+      "title": "small monster (goblin-size) hit by a weapon",
+      "prompt": "a small creature squealing as it is struck, wet slap and short shriek, high pitched, short",
+      "seconds": 0.6,
+      "room": "cave",
+      "negative": "low quality, music, melody, words, human speech"
+    },
+    {
+      "id": "mon_small_hit_spell",
+      "kind": "spell",
+      "title": "small monster hit by a spell",
+      "prompt": "a small creature shrieking as magic strikes it, bright crackle layered with a high squeal, short",
+      "seconds": 0.7,
+      "room": "lab",
+      "negative": "low quality, music, melody, words, human speech"
+    },
+    {
+      "id": "mon_large_hit_weapon",
+      "kind": "combat",
+      "title": "large monster (troll-size) hit by a weapon",
+      "prompt": "a huge beast roaring in pain after a heavy blow, deep growl, wet impact, low and loud",
+      "seconds": 1.1,
+      "room": "cave",
+      "negative": "low quality, music, melody, words, human speech"
+    },
+    {
+      "id": "mon_large_hit_spell",
+      "kind": "spell",
+      "title": "large monster hit by a spell",
+      "prompt": "a large monster bellowing as lightning magic hits it, deep roar with an electrical crack",
+      "seconds": 1.1,
+      "room": "lab",
+      "negative": "low quality, music, melody, words, human speech"
+    },
+    {
+      "id": "goblin_idle",
+      "kind": "rustle",
+      "title": "goblin idle chatter",
+      "prompt": "a goblin muttering and chittering to itself, guttural creature vocalisation, spiky, small",
+      "seconds": 1.4,
+      "room": "cave",
+      "negative": "low quality, music, melody, words, human speech"
+    },
+    {
+      "id": "goblin_attack",
+      "kind": "shout",
+      "title": "goblin attack screech",
+      "prompt": "a goblin screeching in attack, aggressive high guttural cry, short, piercing",
+      "seconds": 0.8,
+      "room": "cave",
+      "negative": "low quality, music, melody, words, human speech"
+    },
+    {
+      "id": "goblin_hurt",
+      "kind": "shout",
+      "title": "goblin hurt",
+      "prompt": "a goblin yelping in pain, high squealing cry, short, wet",
+      "seconds": 0.7,
+      "room": "cave",
+      "negative": "low quality, music, melody, words, human speech"
+    },
+    {
+      "id": "goblin_die",
+      "kind": "die",
+      "title": "goblin dying",
+      "prompt": "a goblin's dying shriek collapsing into gurgling wheezes, pitch falling to silence",
+      "seconds": 1.6,
+      "room": "cave",
+      "negative": "low quality, music, melody, words, human speech"
+    },
+    {
+      "id": "troll_idle",
+      "kind": "shout",
+      "title": "troll idle (low rumble and sniff)",
+      "prompt": "a troll breathing and rumbling low, deep chest growl, slow, wet nostril sniff, huge",
+      "seconds": 2.2,
+      "room": "cave",
+      "negative": "low quality, music, melody, words, human speech"
+    },
+    {
+      "id": "troll_attack",
+      "kind": "shout",
+      "title": "troll attack roar",
+      "prompt": "a troll roaring in rage, deep bellowing roar, long, loud, chest and throat",
+      "seconds": 1.8,
+      "room": "cave",
+      "negative": "low quality, music, melody, words, human speech"
+    },
+    {
+      "id": "troll_hurt",
+      "kind": "shout",
+      "title": "troll hurt",
+      "prompt": "a troll bellowing in pain, deep groan, heavy and wet, short",
+      "seconds": 1.1,
+      "room": "cave",
+      "fade_out_s": 0.04,
+      "note": "the crop of a longer bellow ended mid-decay: measured tail -10.98 dB per 40 ms ending at -27.85 dBFS (truncated_end). 0.04 s clears it (end -33.93 dBFS) and leaves the bellow's peak alone",
+      "negative": "low quality, music, melody, words, human speech"
+    },
+    {
+      "id": "troll_die",
+      "kind": "die",
+      "title": "troll dying",
+      "prompt": "a huge monster's dying bellow fading into heavy gasps and a body falling, long decay",
+      "seconds": 2.6,
+      "room": "room_large",
+      "negative": "low quality, music, melody, words, human speech"
+    },
+    {
+      "id": "loot_chest",
+      "kind": "loot",
+      "title": "chest opening and coins",
+      "prompt": "a wooden chest lid creaking open then coins and gems chiming together, satisfying",
+      "seconds": 1.2,
+      "room": "tavern"
+    },
+    {
+      "id": "rustle_rats",
+      "kind": "rustle",
+      "title": "rats and straw in a corner",
+      "prompt": "rats rustling in straw and dry leaves in a dark corner, small skitters, soft cloth, distant",
+      "seconds": 1.2,
+      "room": "room_small"
+    },
+    {
+      "id": "die_armor",
+      "kind": "die",
+      "title": "armoured body collapsing",
+      "prompt": "a body of armour collapsing onto stone floor, metal plates clattering, groan fading to silence",
+      "seconds": 1.5,
+      "room": "room_small",
+      "negative": "low quality, music, melody, words, intelligible speech"
+    },
+    {
+      "id": "stairs_stone",
+      "kind": "stairs",
+      "title": "stone stairs shifting underground",
+      "prompt": "deep grinding rumble of huge stone stairs shifting underground, rock on rock, slow",
+      "seconds": 2.6,
+      "room": "hallway"
+    },
+    {
+      "id": "amb_dungeon",
+      "kind": "ambient",
+      "title": "dungeon drone loop",
+      "prompt": "underground dungeon ambience: distant dripping water, low stone hum, slow air movement, steady, no melody, no events",
+      "seconds": 14.0,
+      "room": "hallway",
+      "loop": true
+    },
+    {
+      "id": "amb_cave",
+      "kind": "ambient",
+      "title": "cave drone loop (dripping, deep air)",
+      "prompt": "cave ambience: water drips echoing far away, deep resonant air hum, steady, no melody, no events",
+      "seconds": 16.0,
+      "room": "cave",
+      "loop": true,
+      "loop_corr_min": 0.4,
+      "note": "at the set's 0.5 floor this bed has ONE candidate (lag 13.252 s, corr 0.52) and NO close under score 1.0: that crop's boundary sits 19.65 dB down, so every rung on the ladder measures a join slope of 1.0-4.68x (the best, 2.0 s, scores 2.34). This row's floor at 0.4 widens the crop set to 4 and the winner crops to the 14.252 s period (corr 0.406, fade 0.25 s, level step -3.03 dB, slope 1.38, wrap 5.01 dB, score 0.69, limit False, the closed file CLEAN at every analysis row). The crop set, not the fade, is what fixes a bed"
+    },
+    {
+      "id": "amb_tavern",
+      "kind": "ambient",
+      "title": "tavern room tone loop",
+      "prompt": "tavern room tone: a room full of people talking in overlapping low murmur, many voices far from the mic, chairs and benches moving on a wooden floor, tankards set down, wooden bowls and spoons, drinking and chewing, occasional low laugh far away, layered steady full texture, no melody, no focal event",
+      "seconds": 14.0,
+      "room": "tavern",
+      "loop": true,
+      "note": "owner's ear, 2026-12-08: the tavern needs 'layered murmuring with sounds of people moving, drinking, and eating'. The old prompt asked for a murmur FAR away plus fire and settling wood, so the bed arrived as an empty room. Events cost periodicity (the loop law), so this row's crop/corr numbers must be re-measured after the run: the loop gate, not the prompt, decides whether it stays a loop"
+    },
+    {
+      "id": "amb_forest",
+      "kind": "ambient",
+      "title": "night forest loop",
+      "prompt": "night forest room tone: steady wind moving through leaves, a continuous distant insect and cricket bed, one even breeze, layered steady texture, even from second to second, no events, no single loud sound, no creaks, no melody",
+      "seconds": 16.0,
+      "room": "forest",
+      "loop": true,
+      "loop_corr_min": 0.35,
+      "level_window_s": 0.5,
+      "level_hop_s": 0.1,
+      "level_max_gain_db": 18.0,
+      "note": "owner's ear, 2026-12-08: this bed needs work. The old prompt's 'occasional soft branch creak' is an EVENT, and an event is both what the ear hears as a defect in a loop and what breaks the period law. THE MEASURED KNOBS (knob sweep of 2026-12-08, temp/ears35.txt, on the run #5 raw): that render arrives at -49.6 LUFS / -37.1 dBFS peak with 16.62 dB of short-term range, and its swells are FASTER than the flatten's 2.0 s window, so the set's 12 dB clamp leaves a closed loop that pumps -20.69 dB (lra 9.64, the sagging defect) - the flatten's own sag read only -2.01 at that window because the meter was too slow to see the swells. A 0.5 s window with an 18 dB clamp evens them (sag -2.16, lra 2.70), and the bed's real period sits at corr 0.371, under the set's 0.5 floor and under this row's old 0.4: the search was falling back to the WHOLE clip (lag = full length, corr -1.0, no period at all). With loop_corr_min 0.35 it crops to a 14.4893 s period (fade 2.0 s, seam -0.10 dB, slope 0.208, score 0.457) and the final file reads sag -2.63 dB, lra 0.10. The row's loudness purchase is on the render worklist: a bed that arrives at -50 LUFS wants a louder generation, not a hotter lane"
+    }
+  ]
+}

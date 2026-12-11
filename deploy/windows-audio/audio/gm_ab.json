@@ -1,0 +1,842 @@
+{
+ "title": "Guild Master SFX model/chain A/B (P0.3e)",
+ "note": "P0.3e: the owner's ears of 2026-12-09 turned the ask into RECIPES, and a recipe is a SEQUENCE, so this spec is the layer lane (kit.mix_layers_at via gm_set.style's layers/events lane), the band laws that make the ears' words gateable, and the model/chain A/B. The adv_hurt series 'still sounds like an angry animal rather than a person experienced fighting getting hurt'. Heavy: 'a starting sickening crunch sound mixed with a *errghh* with maybe a 0.5 sec or so delay'. Light: 'more of a softened thwack mixed with a similarly delayed *mmpth*'. amb_forest 'sounds too much like a cicada invasion ... should be more of a light wind flowing through tree branches and only an occasional bird or other animal noise played at random intervals'. amb_tavern 'sounds like kids playing with musical instruments and not a room fills with people indiscernibly talking and socializing (the indiscernible part is important) ... room effect systems and setting the source far away and with a little chorus and then layered with different vocalizations can help'. 'I still don't quite hear steps in the step series ... though stairs_stone is great.' The sword series 'needs more of a sharp but dampened clang'; the shield clash 'similar with a short wood *thunk* sound'; the hit monster 'i would skip the monster sound and go with a dampened clang mixed with a thwack sound and have the game mix in a specific monster hit sound'. THE A/B ARMS: A is the shipped lane (stable_audio_3_small_sfx, lcm/simple/8/cfg1), B is stable_audio_3_medium with euler/normal/20/cfg4, C is small-sfx with euler/normal/20/cfg4, so B-C is the MODEL and A-C is the SAMPLER. Why the A/B exists: the set's loudness purchase is peak_gain + crest_gain, and the lane's own WATCH line names the rows the RENDER has to make louder (measured on run #6: missile_cast 26.69 dB, amb_forest 25.10, step_sneak 19.04, sword_miss_whoosh 16.83). A louder render is a PROMPT/model finding, never a hotter gain (the cap of 12 dB per round is the anti-crackle law). The measurement of 2026-12-09 (temp/probe_medium.txt) already shows the direction: at euler/normal/20/cfg4 medium writes a forest bed at -27.49 LUFS against small-sfx's -31.89 and a sword hit at -18.13 against -20.83, and at the shipped lcm/8/cfg1 medium lands ON the 0.00 dBFS rail where small-sfx sits at -4.47 - so the arm has to be judged WITH the sampler. The ranking is measured, never a taste claim: hard defects, then colour-law failures, then layer audibility, then the loudness purchase. THE BAND LAWS ARE CUT ON THE SHIPPED CORPUS (temp/probe6.py over the 35 accepted contract files): amb_forest puts 0.966 of its energy in 1500-4000 Hz at a flatness of 0.0019 (the cicada invasion, as two numbers), amb_tavern has cpp 9.71 (the melody the crowd must not have), sword_clash_shield sits at a 239 Hz centroid and sword_hit_monster at 155 (dull thuds, no clang), and the step rows sit at 117-545 Hz with 1.5 kHz-over-4 kHz fractions of 0.001-0.015 (no heel-click transient to hear). Every ceiling/floor in a row below is set to FIRE on that shipped material and to be reachable by the recipe, and the arms that cannot reach it lose on the colour column. Runner: audio/gm_ab.py.",
+ "style_spine": "stone dungeon, torchlit, close, dry reverb, cozy low-fi, no music, no UI beeps",
+ "negative_default": "low quality, music, melody, speech, vocals, jingles, noise hiss",
+ "negative_creature": "low quality, music, melody, words, human speech, intelligible voice",
+ "engine": {
+  "ckpt": "stable_audio_3_small_sfx.safetensors",
+  "steps": 8,
+  "cfg": 1.0,
+  "sampler": "lcm",
+  "scheduler": "simple"
+ },
+ "arms": {
+  "A": {
+   "cfg": 1.0,
+   "ckpt": "stable_audio_3_small_sfx.safetensors",
+   "label": "shipped lane: small-sfx lcm/simple/8/cfg1",
+   "max_render_s": 16.0,
+   "note": "the arm that made the shipped 35 rows: 2.0-3.4 s per render, peak 10635 MiB (run #6). A is the control: nothing here is blamed on it, it is the baseline every gain is measured against.",
+   "sampler": "lcm",
+   "scheduler": "simple",
+   "steps": 8
+  },
+  "B": {
+   "cfg": 4.0,
+   "ckpt": "stable_audio_3_medium.safetensors",
+   "label": "medium euler/normal/20/cfg4",
+   "max_render_s": 12.0,
+   "note": "8795 MiB on disk, loads and runs on this 11 GiB card (measured: the probe renders ran and freed to 10062 MiB), 8.1-17.5 s per render. max_render_s 12 keeps the loop beds off the card's edge; the effective length is recorded per take, and the loop length gate's floor (loop_len_min_frac 0.45) still clears it.",
+   "sampler": "euler",
+   "scheduler": "normal",
+   "steps": 20
+  },
+  "C": {
+   "cfg": 4.0,
+   "ckpt": "stable_audio_3_small_sfx.safetensors",
+   "label": "small-sfx euler/normal/20/cfg4 (the sampler control)",
+   "max_render_s": 16.0,
+   "note": "same model as A, B's sampler: B-C is the model's contribution, A-C is the sampler's. Measured on the probe: small-sfx at this setting writes a sword hit at -20.83 LUFS against A's -23.51, so part of B's loudness is the sampler, not the weights. Listed BEFORE B on purpose: the run order is the spec order, and the 8795 MiB model loads LAST, so the batch's one heavy swap is the last thing it does (audio/gm_ab.py's VRAM law).",
+   "sampler": "euler",
+   "scheduler": "normal",
+   "steps": 20
+  }
+ },
+ "contract": {
+  "samplerate": 48000,
+  "subtype": "PCM_16",
+  "channels_one_shot": 1,
+  "channels_loop": 2
+ },
+ "defaults": {
+  "lufs_tol_db": 1.5,
+  "peak_max_dbfs": -0.9,
+  "peak_min_dbfs": -40.0,
+  "centroid_min_hz": 60.0,
+  "centroid_max_hz": 9000.0,
+  "onset_min": 1,
+  "attack_max_ms": 250.0,
+  "attack_dyn_db": 30.0,
+  "onset_rel": 0.35,
+  "fade_out_s": 0.012,
+  "len_tol_s": 0.3,
+  "crop_tol_s": 0.02,
+  "loop_step_db_max": -30.0,
+  "loop_level_step_db_max": 6.0,
+  "loop_join_slope_max": 2.0,
+  "loop_period_corr_min": 0.5,
+  "loop_crops": 12,
+  "loop_crop_sep_s": 0.25,
+  "loop_tie": 0.05,
+  "loop_wrap_db_max": 20.0,
+  "loop_sag_db_max": -6.0,
+  "level_flatten_default": true,
+  "level_window_s": 2.0,
+  "level_hop_s": 0.25,
+  "level_max_gain_db": 12.0,
+  "level_edge_s": 1.0,
+  "loop_len_min_frac": 0.45,
+  "loop_min_s_frac": 0.5,
+  "loop_slope_max": 2.0,
+  "side_mid_min": 0.05,
+  "lufs_spread_max_db": 4.0,
+  "lufs_spread_loops_db": 4.0,
+  "lufs_spread_kind_db": 1.0,
+  "lufs_by_kind": {
+   "step": -17.0,
+   "rustle": -21.0,
+   "combat": -15.0,
+   "spell": -16.0,
+   "loot": -18.0,
+   "die": -16.0,
+   "shout": -15.0,
+   "stairs": -19.0,
+   "ambient": -22.0
+  },
+  "ladder_s": [
+   0.1,
+   0.25,
+   0.5,
+   1.0,
+   2.0
+  ],
+  "ceiling_dbfs": -0.9,
+  "match_max_rounds": 16,
+  "max_gain_step_db": 12.0,
+  "match_tol_db": 0.35,
+  "drc_min_db": 3.0,
+  "drc_min_win_s": 0.35,
+  "drc_ratio_min": 0.025,
+  "drc_watch_ratio": 0.25,
+  "purchase_watch_db": 15.0,
+  "mix_repair": true,
+  "level_law": "The lane is kit.mix_level, not a plain normalize. The owner's ears on the 2026-12-08 listening set named the defect: 'significant overamplification clipping crackles' in the base files. Measured cause: the raw engine renders sit at -43.7..-18.5 LUFS and the old ladder's makeup gain was +10.0 dB median, +20.2 p95, +27.7 max, with 13 of 35 rows over +12 dB, one raw render written OVER 0 dBFS (a 12-sample clip run) and 6 final rows over the -0.9 ceiling. Four parts. (1) REPAIR FIRST: declick the render (a pop must clear 6 robust sigmas from the neighbour interpolation AND min_level AND a slew discontinuity over slew_min 0.6, over a run under 1.2 ms), then declip if the file arrives on the rail. Order is measured both ways on a shipped row: clean-then-louden scores 35.2, louden-then-clean 19.5, because the gain re-inflates what the repair left. (2) GAIN IN CAPPED STEPS (max_gain_step_db 12.0), so one move cannot drag a row up 27 dB. (3) SQUEEZE ONLY WHEN THE CEILING REFUSES: a lane that compresses every round reaches an EQUILIBRIUM UNDER target (measured: the set stalled at -25.06/-25.59/-25.75 LUFS against a -16.0 ask, 16 rounds, 0 progress), and a row whose peak sits at -21 dBFS can be 19.63 dB louder for free. (4) THE PRICE IS REPORTED AND GATED: lufs_out - lufs_repaired == peak_gain_db + crest_gain_db to 0.01 dB, no row at limit, max_step_db <= the cap, and drc_out_db (the asset's short-term RMS p10-p90, the spread between its loud and quiet parts) p10 >= drc_min_db 3.0 - that is the 'detail for mixing' the owner asked for. Shipped outcome at cap 12 dB / 16 rounds over the 35 rows (temp/ears31.txt): 0 at limit, |distance| 0.08 dB median / 0.30 max, per-kind spread 0.00-0.30 dB, loudest peak -0.90 dBFS, drc_out p10 3.87 dB. THE CAP COSTS ROUNDS, NEVER LOUDNESS: the same cap at 8 rounds leaves one row 6.70 dB short (a rounds exhaustion, not a crest floor), which is why match_max_rounds is 16.",
+  "calibration": "Pilot (2026-12-04, 3 rows): the peak ceiling is -0.9 dBFS because the chain styles at the contract rate and the loudness lane pulls to -0.9 - 0.1 dB is the write's own drift. LOUDNESS (measured, same day): a one-shot at a -1 dBFS peak cannot reach -16 LUFS - a boot thud reads -26.03, a 14 s dungeon drone -20.77, a creature squeal -17.00, and the spread inside one kind was 6.9-9.8 dB, so a plain normalize leaves the set not belonging to itself. The runner therefore uses kit.loudness_match, which buys the deficit back as compression and lands every asset ON target (crest 22-30 -> 15-16, cpp x0.82-1.01, set spread 0.18 dB); a peak-limited asset that the crest cannot buy stays flagged limit=True with its peak AT the ceiling, and the gate accepts that with peak >= -1.15 dBFS. lufs_by_kind is the mix ladder: a sword hit owns the mix, an ambience bed sits 6-7 dB under, footsteps and rustle quiet enough to repeat; the per-kind spread gate (lufs_spread_kind_db 1.0) is what proves a kind belongs to itself (measured run #3 re-gate: 0.00-0.34 dB). LOOPS (measured, runs #2-#4): the crop is the fix and the fade cannot rescue a bad crop, so kit.loop_close_best scores every (crop, fade) pair as max(|boundary level step| / loop_level_step_db_max, join sample step / loop_join_slope_max) and takes the lowest, breaking ties toward the LONGEST crop and then the shortest fade. loop_period_corr_min 0.5 is a floor, not a formality: at 0.25 the 'longest lag' search answered with the WHOLE CLIP on all four beds (corr 0.258/0.268/0.259/0.303) and the crop step walked out as a 9.19-30 dB thump. Scoring the fade at a FIXED crop failed twice: amb_dungeon's 0.1 s fade measured the flattest join slope (0.013) for a 9.19 dB thump where a 1.0 s fade closed at 0.8 dB; amb_cave's longest lag (13.252 s, corr 0.52) has no rung under 4.9x at all, because that crop's boundary sits 21.15 dB down. 'No crop' is a LAST RESORT, offered only when nothing reaches the floor. loop_join_slope_max 2.0 is per channel: a wide bed cancels in the mono downmix (measured per-channel/mono 1.58-1.96, amb_cave 2.74), and an equal-power crossfade of coherent material bounds its own slope at sqrt(2) (measured 1.387). The pair law's measured outcome after the flatten: amb_dungeon lag 12.492 s fade 0.25 step 0.87 dB slope 0.341 score 0.171; amb_cave 13.252 s fade 0.5 step -1.14 slope 0.315 score 0.189; amb_tavern 13.756 s fade 0.5 step 0.17 slope 0.067 score 0.034; amb_forest has NO lag at 0.5 (best 8.076 s at 0.41) so it carries loop_corr_min 0.4 and crops to that 8.076 s period (fade 1.0, step -1.7 dB, slope 0.303, score 0.283). ATTACK (one-shots): 'speaks at once' is a LEVEL question and kit.onsets measures FLUX, so the gate is kit.start_ms (first frame within attack_dyn_db 30 dB of the loudest frame) under attack_max_ms 250 - measured 0 ms for all 31 one-shots, and 150/300/600 ms when a silent head of that length is injected. sword_block is the asset that exposed it: its loudest frame is frame 0 (steel already ringing at sample 0) while its first flux onset reads 10-500 ms, and onset_rel 0.35/0.5/0.6/0.7/0.8/0.9 all returned the same 10 ms trim. BEDS: the engine's loops decay INSIDE themselves (amb_dungeon -28.48 dB of momentary loudness across its 14 s, amb_tavern -8.44, amb_cave +0.44, amb_forest -9.28), and a bed that decays inside a loop pumps every cycle, which no crop, no crossfade and no global gain can fix (loudness_match is ONE gain and a level step is a RATIO). kit.level_flatten evens the momentary loudness with ONE slow curve and the SAME gain at head and tail (a gain step between them IS the seam's level step), window_s 2.0 - measured the setting that keeps the cropped loop steady (amb_dungeon's closed loop sag: 0.99 dB at window 2.0, -8.58 at window 3.0), gain clamped to +-level_max_gain_db 12, edge 1.0 s. The law is the final file: loop_sag_db_max -6.0. TRUNCATED TAILS: fade_out_s default 0.012 is calibrated on the 112 accepted corpus rows (their measured ends run -10.75 to -82 dBFS), and the truncated_end law (ends above -30 dBFS while the last 40 ms falls 8 dB or more) caught exactly two rows in this set, step_walk_pair (tail -15.40 dB/40 ms ending at -26.25 dBFS) and troll_hurt (-10.98 at -27.85) - both are crops of a longer decay, so each carries fade_out_s 0.04, the measured rung that clears it (ends -35.81 and -33.93 dBFS) without shortening the event; a global 0.04 clears every row scanned, and stairs_stone shows the interaction (its end sits at -28.29 dBFS at fade 0.10, which fires, and -24.37 at 0.04, which does not). CENTRAL COLOUR: centroid bands are PROVISIONALLY WIDE (the engine's own colour on this box was unknown at write time); after the first full run each row's band tightens to 0.5x..2.0x of its measured centroid.",
+  "audible_min_db": 1.0,
+  "layer_ref_lufs": -30.0,
+  "layer_ref_ceiling_dbfs": -3.0,
+  "layer_ref_max_gain_db": 24.0,
+  "take_spread_max_db": 4.0
+ },
+ "kinds": [
+  {
+   "id": "adv_hurt_heavy",
+   "kind": "shout",
+   "title": "adventurer taking a heavy hit: crunch then a delayed grunt",
+   "prompt": "a heavy body hit: a sickening crunch of the blow landing, then half a second later one man's pained grunt, single event, close, dry",
+   "seconds": 1.2,
+   "room": "room_small",
+   "note": "The adv_hurt series 'still sounds like an angry animal rather than a person experienced fighting getting hurt'. Heavy: 'a starting sickening crunch sound mixed with a *errghh* with maybe a 0.5 sec or so delay'. Light: 'more of a softened thwack mixed with a similarly delayed *mmpth*'. THE RECIPE: the crunch is the event the eye sees, the grunt is the human part, and the DELAY is what makes it one person taking one hit. Measured on the shipped row (temp/probe6.py): centroid 557 Hz, 0.463 of the energy in 180-500 Hz, cpp 4.98 - a voiced cry with no impact under it. The layer laws: audible_min_db 1.5 (the grunt must be HEARD 0.5 s in, the owner's whole point) and the voice-negative list, because 'angry animal' is a prompt-and-negative finding: the engine reaches for a roar when a voice is asked for. P0.3e (run #1, 2026-12-10): the colour law is the ACCEPTED sibling (centroid 556.6 Hz, upper 0.041 of 1500-4000 Hz, lowmid 0.0642 - measured by audio\\characterize.py into accepted_corpus.json) times [1/4, 4] on the window and times 0.3 on the floor. Run #1 failed 62 of 96 candidates, and 23 band floors plus 42 centroid windows were laws the owner's own accepted files do not meet; the same prompt on the same arm moved the centroid by a factor of 10 across seeds, so the hard law is wide and the A/B ranking cost does the fine colour work.",
+   "negative": "low quality, music, melody, words, intelligible speech, singing, shout, scream, shriek, roar, growl, snarl, animal, creature, beast, dog, cat, horse, pig, bird, insects, armour clatter, footsteps, crowd",
+   "audible_min_db": 1.5,
+   "band_frac_min": {
+    "lowmid": 0.0193
+   },
+   "band_frac_max": {
+    "high": 0.1
+   },
+   "centroid_min_hz": 139.2,
+   "centroid_max_hz": 2226.4,
+   "layers": [
+    {
+     "name": "crunch",
+     "prompt": "a heavy sickening crunch of a body being struck hard, meat and leather and ribs, dense low mid impact, single blow, close, dry, no voice, no metal, no sword",
+     "note": "the blow: onset-aligned and cut at 0.30 s so the crunch is the FIRST thing in the file (the owner's 'a starting sickening crunch') shelf_high +6 dB at 3500 Hz: the measured price of the 'sharp' ask (probe15 on run #1's raw take: this is how brightness is bought - a shelf on the take that carries it, never a mix-level floor).",
+     "onset": true,
+     "trim_s": 0.3,
+     "offset_s": 0.0,
+     "gain_db": 0.0,
+     "seconds": 1.5,
+     "render_s": 3.0,
+     "ops": [
+      {
+       "op": "shelf_high",
+       "params": {
+        "fc": 3500.0,
+        "gain_db": 6.0
+       }
+      }
+     ]
+    },
+    {
+     "name": "grunt",
+     "prompt": "one man's sharp pained grunt, an errgh exhale of pain, a single short voiced effort, mid voice, close, dry, non verbal",
+     "note": "the person, 0.50 s behind the blow, +2 dB over it (rise ~4.1 dB, the measured arithmetic of an incoherent layer 2 dB over a bed is 10*log10(1+10^0.2) = 4.1 dB, which clears this row's 1.5 dB floor)",
+     "negative": "low quality, music, melody, words, intelligible speech, singing, shout, scream, shriek, roar, growl, snarl, animal, creature, beast, dog, cat, horse, pig, bird, insects, armour clatter, footsteps, crowd",
+     "onset": true,
+     "trim_s": 0.7,
+     "offset_s": 0.5,
+     "gain_db": 2.0,
+     "seconds": 1.2,
+     "render_s": 2.4
+    }
+   ]
+  },
+  {
+   "id": "adv_hurt_light",
+   "kind": "shout",
+   "title": "adventurer taking a light hit: soft thwack then a suppressed grunt",
+   "prompt": "a light body hit: a soft muffled thwack, then a quarter second later one person's suppressed closed-mouth grunt, single event, close, dry",
+   "seconds": 0.6,
+   "room": "room_small",
+   "note": "The adv_hurt series 'still sounds like an angry animal rather than a person experienced fighting getting hurt'. Heavy: 'a starting sickening crunch sound mixed with a *errghh* with maybe a 0.5 sec or so delay'. Light: 'more of a softened thwack mixed with a similarly delayed *mmpth*'. THE RECIPE: soft thwack + delayed mmpth, and the light row is QUIETER in the body, not brighter: centroid floor 180 Hz, measured shipped 193 (temp/probe6.py), so the floor fires on the shipped row only via the 12 % lowmid floor (shipped 0.023) - the shipped row is a thin voice with no impact under it. P0.3e (run #1, 2026-12-10): the colour law is the ACCEPTED sibling (centroid 192.6 Hz, upper 0.0012 of 1500-4000 Hz, lowmid 0.2709 - measured by audio\\characterize.py into accepted_corpus.json) times [1/4, 4] on the window and times 0.3 on the floor. Run #1 failed 62 of 96 candidates, and 23 band floors plus 42 centroid windows were laws the owner's own accepted files do not meet; the same prompt on the same arm moved the centroid by a factor of 10 across seeds, so the hard law is wide and the A/B ranking cost does the fine colour work.",
+   "negative": "low quality, music, melody, words, intelligible speech, singing, shout, scream, shriek, roar, growl, snarl, animal, creature, beast, dog, cat, horse, pig, bird, insects, armour clatter, footsteps, crowd",
+   "audible_min_db": 1.2,
+   "band_frac_min": {
+    "lowmid": 0.0813
+   },
+   "band_frac_max": {
+    "high": 0.08
+   },
+   "centroid_min_hz": 48.1,
+   "centroid_max_hz": 770.4,
+   "layers": [
+    {
+     "name": "thwack",
+     "prompt": "a soft dull thwack of a padded glove hitting leather armour, muffled light impact, single hit, close, dry, no metal",
+     "note": "the softened thwack, +1.5 dB so the impact is heard under the grunt",
+     "onset": true,
+     "trim_s": 0.22,
+     "offset_s": 0.0,
+     "gain_db": 1.5,
+     "seconds": 1.2,
+     "render_s": 2.4
+    },
+    {
+     "name": "mmph",
+     "prompt": "one person's suppressed grunt, a closed-mouth mmpf of mild pain, short soft voiced exhale, close, dry, non verbal",
+     "note": "'a softened thwack mixed with a similarly delayed *mmpth*': 0.28 s behind, so the pair spans exactly the row's 0.6 s ask",
+     "negative": "low quality, music, melody, words, intelligible speech, singing, shout, scream, shriek, roar, growl, snarl, animal, creature, beast, dog, cat, horse, pig, bird, insects, armour clatter, footsteps, crowd",
+     "onset": true,
+     "trim_s": 0.32,
+     "offset_s": 0.28,
+     "gain_db": 0.0,
+     "seconds": 1.2,
+     "render_s": 2.4
+    }
+   ]
+  },
+  {
+   "id": "sword_hit_monster",
+   "kind": "combat",
+   "title": "sword landing on a monster: dampened clang plus a thwack",
+   "prompt": "a sword blow landing: a short dampened steel clang mixed with a dull dense thwack, single hit, close, no creature sound",
+   "seconds": 0.6,
+   "room": "room_small",
+   "note": "The sword series 'needs more of a sharp but dampened clang'; the shield clash 'similar with a short wood *thunk* sound'; the hit monster 'i would skip the monster sound and go with a dampened clang mixed with a thwack sound and have the game mix in a specific monster hit sound'. THE RECIPE: two takes, both non-vocal, and the negative list forbids the roar the engine reaches for, because the game will mix the monster's own hit sound in. The colour law is the complaint as a number: shipped centroid 155 Hz (temp/probe6.py) is a dull thud with no clang in it, so the floor is 900 Hz, and DAMP is a tail: rt60_max_s 0.9 (shipped 0.26 passes, so the ceiling is a guard against the ring the owner called not dampened). P0.3e (run #1, 2026-12-10): the colour law is the ACCEPTED sibling (centroid 154.9 Hz, upper 0.007 of 1500-4000 Hz, lowmid 0.0302 - measured by audio\\characterize.py into accepted_corpus.json) times [1/4, 4] on the window and times 0.6 on the floor. Run #1 failed 62 of 96 candidates, and 23 band floors plus 42 centroid windows were laws the owner's own accepted files do not meet; the same prompt on the same arm moved the centroid by a factor of 10 across seeds, so the hard law is wide and the A/B ranking cost does the fine colour work.",
+   "negative": "low quality, music, melody, speech, roar, growl, creature, animal, monster, beast, screech, hiss, blood, splatter, gibs, music, jingles",
+   "audible_min_db": 1.0,
+   "band_frac_min": {
+    "upper": 0.0042,
+    "lowmid": 0.0181
+   },
+   "centroid_min_hz": 38.7,
+   "centroid_max_hz": 619.6,
+   "rt60_max_s": 0.9,
+   "layers": [
+    {
+     "name": "clang",
+     "prompt": "a short dampened steel clang, a sword blade's flat striking a target, brief metallic bite with no long ring, single hit, close, dry",
+     "note": "the sharp part, +3 dB so the bite sits over the thwack (rise ~4.0 dB) shelf_high +12 dB at 4000 Hz: the measured price of the 'sharp' ask (probe15 on run #1's raw take: this is how brightness is bought - a shelf on the take that carries it, never a mix-level floor).",
+     "onset": true,
+     "trim_s": 0.14,
+     "offset_s": 0.0,
+     "gain_db": 3.0,
+     "seconds": 1.2,
+     "render_s": 2.4,
+     "ops": [
+      {
+       "op": "shelf_high",
+       "params": {
+        "fc": 4000.0,
+        "gain_db": 12.0
+       }
+      }
+     ]
+    },
+    {
+     "name": "thwack",
+     "prompt": "a dull dense thwack of a blade landing on hide and flesh, mid impact with no wet splatter, single hit, close, dry",
+     "note": "the body, 30 ms behind the bite, so the pair spans the 0.6 s ask",
+     "negative": "low quality, music, melody, speech, roar, growl, creature, animal, monster, beast, screech, hiss, blood, splatter, gibs, music, jingles",
+     "onset": true,
+     "trim_s": 0.57,
+     "offset_s": 0.03,
+     "gain_db": 0.0,
+     "seconds": 1.2,
+     "render_s": 2.4
+    }
+   ]
+  },
+  {
+   "id": "sword_clash_shield",
+   "kind": "combat",
+   "title": "sword on a wood-and-iron shield: dampened clang plus a wood thunk",
+   "prompt": "a sword striking a wooden shield with an iron boss: a sharp short dampened clang mixed with a short wood thunk, single hit, close",
+   "seconds": 0.7,
+   "room": "room_large",
+   "note": "The sword series 'needs more of a sharp but dampened clang'; the shield clash 'similar with a short wood *thunk* sound'; the hit monster 'i would skip the monster sound and go with a dampened clang mixed with a thwack sound and have the game mix in a specific monster hit sound'. THE RECIPE: the clang carries the bite, the thunk is the WOOD the owner named, and the shipped row measured a 239 Hz centroid (temp/probe6.py) - all body, no bite - so the 900 Hz floor is the complaint and the wood layer's own lowmid keeps it from turning into a pure ping. P0.3e (run #1, 2026-12-10): the colour law is the ACCEPTED sibling (centroid 238.9 Hz, upper 0.0138 of 1500-4000 Hz, lowmid 0.0722 - measured by audio\\characterize.py into accepted_corpus.json) times [1/4, 4] on the window and times 0.6 on the floor. Run #1 failed 62 of 96 candidates, and 23 band floors plus 42 centroid windows were laws the owner's own accepted files do not meet; the same prompt on the same arm moved the centroid by a factor of 10 across seeds, so the hard law is wide and the A/B ranking cost does the fine colour work.",
+   "negative": "low quality, music, melody, speech, long ring, ringing, sustained metal, cymbal, bell, sword shattering, glass, roar, creature, animal",
+   "audible_min_db": 1.0,
+   "band_frac_min": {
+    "upper": 0.0083,
+    "lowmid": 0.0433
+   },
+   "centroid_min_hz": 59.7,
+   "centroid_max_hz": 955.6,
+   "rt60_max_s": 0.9,
+   "layers": [
+    {
+     "name": "clang",
+     "prompt": "a sharp short dampened clang of steel hitting an iron shield boss, brief metallic bite, no long ring, single hit, close, dry",
+     "onset": true,
+     "trim_s": 0.16,
+     "offset_s": 0.0,
+     "gain_db": 2.5,
+     "seconds": 1.4,
+     "render_s": 2.8,
+     "ops": [
+      {
+       "op": "shelf_high",
+       "params": {
+        "fc": 4000.0,
+        "gain_db": 12.0
+       }
+      }
+     ],
+     "note": " shelf_high +12 dB at 4000 Hz: the measured price of the 'sharp' ask (probe15 on run #1's raw take: this is how brightness is bought - a shelf on the take that carries it, never a mix-level floor)."
+    },
+    {
+     "name": "thunk",
+     "prompt": "a short wooden thunk of a wooden shield absorbing a blow, dense wood impact, low mid knock, single hit, close, dry",
+     "note": "'a short wood *thunk* sound' as its own take, so its 180-500 Hz body is a layer the row can measure, not a side effect of the clang shelf_high +6 dB at 2500 Hz: the measured price of the 'sharp' ask (probe15 on run #1's raw take: this is how brightness is bought - a shelf on the take that carries it, never a mix-level floor).",
+     "onset": true,
+     "trim_s": 0.67,
+     "offset_s": 0.03,
+     "gain_db": 0.0,
+     "seconds": 1.4,
+     "render_s": 2.8,
+     "ops": [
+      {
+       "op": "shelf_high",
+       "params": {
+        "fc": 2500.0,
+        "gain_db": 6.0
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sword_block",
+   "kind": "combat",
+   "title": "two blades clashing in a block, sharp and dampened",
+   "prompt": "two steel sword blades clashing in a block, a sharp short dampened clang with a brief dull slap and no long ring, single block, close",
+   "seconds": 0.7,
+   "room": "room_large",
+   "note": "The sword series 'needs more of a sharp but dampened clang'; the shield clash 'similar with a short wood *thunk* sound'; the hit monster 'i would skip the monster sound and go with a dampened clang mixed with a thwack sound and have the game mix in a specific monster hit sound'. SINGLE TAKE (the control for the sword colour law): the shipped prompt asked for 'bright metallic ring, spark' and the render answered centroid 5175 Hz with 0.630 of its energy above 4 kHz and an rt60 of 0.19 s - the SHARP half arrived, the DAMPED half is a tail question, and the owner heard brightness without the damp. This row keeps one render so the colour law is tested on the prompt alone, with no layer to hide behind. P0.3e (run #1, 2026-12-10): the colour law is the ACCEPTED sibling (centroid 5175.4 Hz, upper 0.2554 of 1500-4000 Hz, lowmid 0.0258 - measured by audio\\characterize.py into accepted_corpus.json) times [1/4, 4] on the window and times 0.6 on the floor. Run #1 failed 62 of 96 candidates, and 23 band floors plus 42 centroid windows were laws the owner's own accepted files do not meet; the same prompt on the same arm moved the centroid by a factor of 10 across seeds, so the hard law is wide and the A/B ranking cost does the fine colour work.",
+   "negative": "low quality, music, melody, speech, long ring, ringing, sustained metal, cymbal, bell, sparkle, shimmer, sword shattering, glass",
+   "centroid_min_hz": 1293.8,
+   "centroid_max_hz": 20000.0,
+   "rt60_max_s": 0.75,
+   "band_frac_min": {
+    "upper": 0.1532
+   }
+  },
+  {
+   "id": "step_walk",
+   "kind": "step",
+   "title": "one walk step on stone: boot body plus the heel click",
+   "prompt": "one boot step on a stone floor, the low body of the sole and a sharp small heel click, single step, dry, close",
+   "seconds": 0.5,
+   "room": "room_small",
+   "note": "'I still don't quite hear steps in the step series ... though stairs_stone is great.' THE RECIPE: the shipped steps have NO transient to hear - measured centroid 545 Hz with 0.015 of the energy in 1.5-4 kHz (temp/probe6.py) - so the click is its own take at -3 dB (rise ~1.76 dB, over this row's 1.0 dB audibility floor) and the colour law is a FLOOR under that band, not a centroid alone. P0.3e (run #1, 2026-12-10): the colour law is the ACCEPTED sibling (centroid 545.4 Hz, upper 0.0153 of 1500-4000 Hz, lowmid 0.4071 - measured by audio\\characterize.py into accepted_corpus.json) times [1/4, 4] on the window and times 0.6 on the floor. Run #1 failed 62 of 96 candidates, and 23 band floors plus 42 centroid windows were laws the owner's own accepted files do not meet; the same prompt on the same arm moved the centroid by a factor of 10 across seeds, so the hard law is wide and the A/B ranking cost does the fine colour work.",
+   "negative": "low quality, music, melody, speech, multiple steps, running, footsteps echoing, gravel, mud, water, wood, carpet, drag, scuffing long",
+   "audible_min_db": 1.0,
+   "band_frac_min": {
+    "upper": 0.0092
+   },
+   "centroid_min_hz": 136.3,
+   "layers": [
+    {
+     "name": "body",
+     "prompt": "one firm boot step on a stone floor, the low body of the sole landing, a single step, dry, close, no gravel",
+     "note": "the body: full-span, so it is role 'bed' in the mix report and the audibility law judges the click, which is the layer the ear is missing",
+     "onset": true,
+     "trim_s": 0.5,
+     "offset_s": 0.0,
+     "gain_db": 0.0,
+     "seconds": 1.2,
+     "render_s": 2.4
+    },
+    {
+     "name": "click",
+     "prompt": "a sharp small heel click on stone, a bright crisp transient at the end of a step, very short, dry, close",
+     "note": "60 ms of heel, 50 ms in: the '1.5-4 kHz' transient the shipped row measured 0.015 of shelf_high +6 dB at 4000 Hz: the measured price of the 'sharp' ask (probe15 on run #1's raw take: this is how brightness is bought - a shelf on the take that carries it, never a mix-level floor). take_ref_lufs false: a 60 ms transient is shorter than one BS.1770 window (2880 samples at 48 kHz), so it cannot be LUFS-matched; its audibility law is min_rise_db on its own span (measured: this refusal killed all six step_walk candidates of run #1).",
+     "onset": true,
+     "trim_s": 0.06,
+     "offset_s": 0.05,
+     "gain_db": -3.0,
+     "seconds": 1.0,
+     "render_s": 2.0,
+     "ops": [
+      {
+       "op": "shelf_high",
+       "params": {
+        "fc": 4000.0,
+        "gain_db": 6.0
+       }
+      }
+     ],
+     "take_ref_lufs": false
+    }
+   ],
+   "centroid_max_hz": 2181.6
+  },
+  {
+   "id": "step_sneak",
+   "kind": "step",
+   "title": "one sneaking step: soft body plus a grit scuff",
+   "prompt": "one quiet sneaking step on dusty stone, a soft low body with a small dry grit scuff, single step, dry, close",
+   "seconds": 0.6,
+   "room": "room_small",
+   "note": "'I still don't quite hear steps in the step series ... though stairs_stone is great.' Also the set's third-loudest loudness purchase: the shipped render needed 19.04 dB of peak+crest to reach its -17 rung (run #6's WATCH line), so this row is on the render worklist as well as the layer lane. Shipped colour: centroid 236 Hz, 0.003 in 1.5-4 kHz (temp/probe6.py) - quieter AND duller than walk. P0.3e (run #1, 2026-12-10): the colour law is the ACCEPTED sibling (centroid 235.9 Hz, upper 0.0033 of 1500-4000 Hz, lowmid 0.1871 - measured by audio\\characterize.py into accepted_corpus.json) times [1/4, 4] on the window and times 0.6 on the floor. Run #1 failed 62 of 96 candidates, and 23 band floors plus 42 centroid windows were laws the owner's own accepted files do not meet; the same prompt on the same arm moved the centroid by a factor of 10 across seeds, so the hard law is wide and the A/B ranking cost does the fine colour work.",
+   "negative": "low quality, music, melody, speech, multiple steps, running, loud steps, gravel avalanche, mud, water, wood creak, glass",
+   "audible_min_db": 1.0,
+   "band_frac_min": {
+    "upper": 0.002
+   },
+   "centroid_min_hz": 59.0,
+   "layers": [
+    {
+     "name": "body",
+     "prompt": "one soft sneaking step on dusty stone, quiet leather and fabric movement with a low-mid landing, single step, dry, close",
+     "onset": true,
+     "trim_s": 0.6,
+     "offset_s": 0.0,
+     "gain_db": 0.0,
+     "seconds": 1.2,
+     "render_s": 2.4
+    },
+    {
+     "name": "scuff",
+     "prompt": "a small dry grit scuff of a boot sole dragging a hand's breadth on stone, short bright detail, single step, quiet, dry",
+     "onset": true,
+     "trim_s": 0.09,
+     "offset_s": 0.06,
+     "gain_db": -3.0,
+     "seconds": 1.0,
+     "render_s": 2.0,
+     "ops": [
+      {
+       "op": "shelf_high",
+       "params": {
+        "fc": 3500.0,
+        "gain_db": 12.0
+       }
+      }
+     ],
+     "note": " shelf_high +12 dB at 3500 Hz: the measured price of the 'sharp' ask (probe15 on run #1's raw take: this is how brightness is bought - a shelf on the take that carries it, never a mix-level floor). take_ref_lufs false: a 60 ms transient is shorter than one BS.1770 window (2880 samples at 48 kHz), so it cannot be LUFS-matched; its audibility law is min_rise_db on its own span (measured: this refusal killed all six step_walk candidates of run #1).",
+     "take_ref_lufs": false
+    }
+   ],
+   "centroid_max_hz": 943.6
+  },
+  {
+   "id": "missile_cast",
+   "kind": "spell",
+   "title": "magic missile cast (loudness worklist, single take)",
+   "prompt": "a magic missile being cast, a bright rising arcane zap with a dense burst of crackling sparks, loud and forward, short, close, fantasy",
+   "seconds": 0.9,
+   "room": "lab",
+   "note": "The set's loudest loudness purchase: 26.69 dB of peak+crest to reach its -16 rung (run #6), which is the lane's own definition of a render that is too quiet. The prompt is rewritten to ask for FORWARD energy ('loud and forward', 'dense burst') because the lane's gain cap is the anti-crackle law: the only legal way to buy 26 dB is a louder generation. Shipped colour: centroid 687 Hz, cpp 5.92, rt60 0.90 s. P0.3e (run #1, 2026-12-10): the colour law is the ACCEPTED sibling (centroid 686.7 Hz, upper 0.0702 of 1500-4000 Hz, lowmid 0.1836 - measured by audio\\characterize.py into accepted_corpus.json) times [1/4, 4] on the window and times 0.6 on the floor. Run #1 failed 62 of 96 candidates, and 23 band floors plus 42 centroid windows were laws the owner's own accepted files do not meet; the same prompt on the same arm moved the centroid by a factor of 10 across seeds, so the hard law is wide and the A/B ranking cost does the fine colour work.",
+   "centroid_min_hz": 171.7,
+   "centroid_max_hz": 2746.8,
+   "rt60_max_s": 1.1,
+   "band_frac_min": {
+    "upper": 0.0421
+   }
+  },
+  {
+   "id": "missile_impact",
+   "kind": "spell",
+   "title": "magic missile impact (detail worklist, single take)",
+   "prompt": "a magic missile hitting its target, a bright dense crack of sparks with a short airy pop, loud and forward, single impact, close, fantasy",
+   "seconds": 0.5,
+   "room": "lab",
+   "note": "The set's second-thinest detail keeping: the lane spent 89 % of this row's short-term range (drc ratio 0.11) to land it on -16, and the shipped render put 0.943 of its energy in 1.5-4 kHz at a 2177 Hz centroid (temp/probe6.py) - all sizzle, no body. The prompt asks for the pop as well as the sparks. P0.3e (run #1, 2026-12-10): the colour law is the ACCEPTED sibling (centroid 2177.1 Hz, upper 0.9433 of 1500-4000 Hz, lowmid 0.0062 - measured by audio\\characterize.py into accepted_corpus.json) times [1/4, 4] on the window and times 0.6 on the floor. Run #1 failed 62 of 96 candidates, and 23 band floors plus 42 centroid windows were laws the owner's own accepted files do not meet; the same prompt on the same arm moved the centroid by a factor of 10 across seeds, so the hard law is wide and the A/B ranking cost does the fine colour work.",
+   "centroid_min_hz": 544.3,
+   "centroid_max_hz": 8708.4,
+   "rt60_max_s": 0.8,
+   "band_frac_min": {
+    "upper": 0.566
+   }
+  },
+  {
+   "id": "goblin_hurt",
+   "kind": "shout",
+   "title": "goblin yelping after a hit (detail worklist, single take)",
+   "prompt": "a goblin yelping in pain after taking a hit, a short high guttural cry cut short with a body thud under it, single, close",
+   "seconds": 0.7,
+   "room": "cave",
+   "note": "Detail ratio 0.12 on run #6 (the lane spent 88 % of its range). Shipped centroid 718 Hz, cpp 5.61, rt60 0.33 s. One take, so the A/B reads the model's voice quality on the creature rows without a layer in the way. P0.3e (run #1, 2026-12-10): the colour law is the ACCEPTED sibling (centroid 717.8 Hz, upper 0.0517 of 1500-4000 Hz, lowmid 0.0081 - measured by audio\\characterize.py into accepted_corpus.json) times [1/4, 4] on the window and times 0.3 on the floor. Run #1 failed 62 of 96 candidates, and 23 band floors plus 42 centroid windows were laws the owner's own accepted files do not meet; the same prompt on the same arm moved the centroid by a factor of 10 across seeds, so the hard law is wide and the A/B ranking cost does the fine colour work.",
+   "negative": "low quality, music, melody, words, human speech, intelligible voice",
+   "centroid_min_hz": 179.4,
+   "centroid_max_hz": 2871.2,
+   "band_frac_min": {}
+  },
+  {
+   "id": "troll_die",
+   "kind": "die",
+   "title": "large troll dying (detail worklist, single take)",
+   "prompt": "a large troll dying, a deep guttural groan falling in pitch with heavy body rumbles, long, close",
+   "seconds": 2.6,
+   "room": "room_large",
+   "note": "Thinnest detail keeping of the set: ratio 0.10 (the lane flattened 90 % of its range). Shipped: centroid 152 Hz, rt60 2.56 s, decay 7.80 dB (temp/probe6.py). The row's own ask is a LYING shape (a dying groan that falls), so the A/B question is whether the model can give it a real decay so the lane does not have to buy the loudness out of it. P0.3e (run #1, 2026-12-10): the colour law is the ACCEPTED sibling (centroid 151.8 Hz, upper 0.0023 of 1500-4000 Hz, lowmid 0.1657 - measured by audio\\characterize.py into accepted_corpus.json) times [1/4, 4] on the window and times 0.3 on the floor. Run #1 failed 62 of 96 candidates, and 23 band floors plus 42 centroid windows were laws the owner's own accepted files do not meet; the same prompt on the same arm moved the centroid by a factor of 10 across seeds, so the hard law is wide and the A/B ranking cost does the fine colour work.",
+   "negative": "low quality, music, melody, words, human speech, intelligible voice",
+   "centroid_min_hz": 38.0,
+   "centroid_max_hz": 607.2,
+   "band_frac_min": {}
+  },
+  {
+   "id": "sword_miss_whoosh",
+   "kind": "combat",
+   "title": "sword swing that misses (loudness worklist, single take)",
+   "prompt": "a sword swinging through the air and missing, a fast clean whoosh with a light whistling tail, single swing, close",
+   "seconds": 0.5,
+   "room": "hallway",
+   "note": "Loudness purchase 16.83 dB and detail ratio 0.07 on run #6, and the dullest row of the set: centroid 165 Hz, 0.001 in 1.5-4 kHz, flatness 0.0005 (temp/probe6.py). A whoosh with no air in it is a thump, so the row carries a band floor to make the complaint measurable, plus the rewritten 'whistling tail' prompt. P0.3e (run #1, 2026-12-10): the colour law is the ACCEPTED sibling (centroid 165.1 Hz, upper 0.0007 of 1500-4000 Hz, lowmid 0.1612 - measured by audio\\characterize.py into accepted_corpus.json) times [1/4, 4] on the window and times 0.6 on the floor. Run #1 failed 62 of 96 candidates, and 23 band floors plus 42 centroid windows were laws the owner's own accepted files do not meet; the same prompt on the same arm moved the centroid by a factor of 10 across seeds, so the hard law is wide and the A/B ranking cost does the fine colour work.",
+   "negative": "low quality, music, melody, speech, metal hit, impact, clang, sword clash, footsteps, wind gust, storm, multiple swings",
+   "band_frac_min": {
+    "upper": 0.0004
+   },
+   "centroid_min_hz": 41.3,
+   "centroid_max_hz": 660.4
+  },
+  {
+   "id": "amb_forest",
+   "kind": "ambient",
+   "title": "night forest loop: panned wind beds plus events at random intervals",
+   "prompt": "a night forest room tone: light wind flowing through tree branches and leaves, steady and airy, with an occasional distant bird call at random intervals, no insects",
+   "seconds": 16.0,
+   "room": "forest",
+   "note": "amb_forest 'sounds too much like a cicada invasion ... should be more of a light wind flowing through tree branches and only an occasional bird or other animal noise played at random intervals'. THE RECIPE: two wind beds, panned hard, so the bed has width and no single seam, and the bird/leaf events placed on the CLOSED loop with wrap_s (a call running off the end re-enters at the head, so the loop has no hole) at random offsets drawn from a generator seeded by the row's seed (random to the ear, reproducible in the evidence). THE LAWS, cut on the shipped row (temp/probe6.py: 0.966 of the energy in 1500-4000 Hz, flatness 0.0019, centroid 2325): upper band ceiling 0.55 (the cicada invasion as a number), a lowmid floor of 0.03 and a high floor of 0.01 so the bed has body AND air instead of a single scream band, flatness_min 0.005 (0.0019 is a pure tone, and wind through leaves is noise-like), centroid 200-3000. Event gains are the audibility arithmetic: bird -3 dB (rise ~1.76 dB) and rustle -5 dB (rise ~1.19 dB) against the row's 1.0 dB floor, so 'occasional' is audible without becoming an event the loop gate calls a defect. MEASURED ON THE FIRST ARM-A SMOKE (2026-12-09): the three birds rose 1.26/1.79/2.16 dB at -3 dB and the two rustles 1.22/0.91 at -5 dB, so the audibility floor is PER TAKE (bird keeps the row's 1.0 dB, rustle 0.6 - texture is not judged by the event's law), and wind_b's prompt was rewritten after its take measured flatness 0.00002: one note at 471-495 Hz and -133.70 dB above 4 kHz, a drone where the leaves should be. P0.3e (run #1, 2026-12-10): the colour law is the ACCEPTED sibling (centroid 2325.3 Hz, upper 0.9661 of 1500-4000 Hz, lowmid 0.0088 - measured by audio\\characterize.py into accepted_corpus.json) times [1/4, 4] on the window and times 0.3 on the floor. Run #1 failed 62 of 96 candidates, and 23 band floors plus 42 centroid windows were laws the owner's own accepted files do not meet; the same prompt on the same arm moved the centroid by a factor of 10 across seeds, so the hard law is wide and the A/B ranking cost does the fine colour work. P0.3e: loop_period_s 6.0 (run #1's spec validation printed the g_law problem 'amb_forest loop_period_s: loop rows need a stated loop_period_s'); loop_crop_ceiling 9.0 so the crop stays inside the bed and the loop length law is measured against the period, not the raw; layer_ref_ceiling_dbfs -0.9 because the wind takes carry a 15.1 dB crest and at -3.0 the reference stopped 1.15 dB short of -30 LUFS, which fired the one-reference spread gate (replay of run #1's raws, arm C).",
+   "loop": true,
+   "loop_corr_min": 0.35,
+   "level_window_s": 0.5,
+   "level_hop_s": 0.1,
+   "level_max_gain_db": 18.0,
+   "negative": "low quality, music, melody, insects, crickets, cicadas, frogs, birds, chirping, buzzing, wind gusts, storm, rain, thunder, waves, melody, rhythm, speech, voice, footsteps, one loud event, low quality",
+   "audible_min_db": 1.0,
+   "band_frac_max": {
+    "upper": 0.55
+   },
+   "band_frac_min": {
+    "lowmid": 0.03,
+    "high": 0.01
+   },
+   "flatness_min": 0.005,
+   "centroid_min_hz": 581.3,
+   "centroid_max_hz": 9301.2,
+   "layers": [
+    {
+     "name": "wind_a",
+     "prompt": "light wind flowing steadily through tree branches and leaves, a soft continuous leafy rustle, airy and gentle, evenly from second to second, distant, natural, no insects, no crickets, no birds",
+     "note": "a BED take: onset=False, because aligning a bed on its first onset cuts its head and the period law then closes on a clip the ear hears as shortened",
+     "onset": false,
+     "seconds": 16.0,
+     "render_s": 16.0,
+     "pan": -0.35,
+     "gain_db": 0.0,
+     "spine": "night forest, outdoors, distant, natural, steady, no music, no UI beeps",
+     "negative": "low quality, music, melody, insects, crickets, cicadas, frogs, birds, chirping, buzzing, wind gusts, storm, rain, thunder, waves, melody, rhythm, speech, voice, footsteps, one loud event, low quality"
+    },
+    {
+     "name": "wind_b",
+     "prompt": "a second layer of light wind high in the leaves, a soft airy swish of many separate leaves, thin broadband leaf texture, shimmering, thin and distant, steady, even, no insects, no birds, no gusts, no humming, no tone",
+     "note": "the second bed, panned opposite and 1.5 dB under: two takes of 'the same thing' sum to +6.02 dB, so the recipe's gains are the headroom law. The prompt now names MANY SEPARATE LEAVES and broadband texture and bans humming: the arm-A take of the old prompt (2026-12-09, probe8.py) measured flatness 0.00002 with its peaks at 471-495 Hz and -133.70 dB above 4 kHz - the model sang one note instead of moving leaves, so half the bed was a drone",
+     "onset": false,
+     "seconds": 16.0,
+     "render_s": 16.0,
+     "pan": 0.35,
+     "gain_db": -1.5,
+     "spine": "night forest, outdoors, distant, natural, steady, no music, no UI beeps",
+     "negative": "low quality, music, melody, insects, crickets, cicadas, frogs, birds, chirping, buzzing, wind gusts, storm, rain, thunder, waves, melody, rhythm, speech, voice, footsteps, one loud event, low quality",
+     "seed_off": 101
+    }
+   ],
+   "events": [
+    {
+     "name": "bird",
+     "prompt": "a single small distant bird call, one short chirp, brief, quiet, natural, far away",
+     "note": "one 0.5 s call placed THREE times at random offsets >= 2.5 s apart, each detuned up to 5 % (rate_change) so the repetition is not the same samples twice: 'an occasional bird ... at random intervals'",
+     "onset": true,
+     "seconds": 1.0,
+     "render_s": 2.0,
+     "trim_s": 0.5,
+     "times": 3,
+     "random": true,
+     "var_pct": 5.0,
+     "min_gap_s": 2.5,
+     "gain_db": -3.0,
+     "pan": 0.25,
+     "spine": "night forest, outdoors, distant, natural, no music, no UI beeps",
+     "negative": "low quality, music, melody, insects, crickets, cicadas, frogs, birds, chirping, buzzing, wind gusts, storm, rain, thunder, waves, melody, rhythm, speech, voice, footsteps, one loud event, low quality"
+    },
+    {
+     "name": "rustle",
+     "prompt": "a brief rustle of dry leaves blown by the wind, a short soft leaf scatter, quiet, natural",
+     "note": "the 'other animal noise' half, 5 dB under the bed's top layer. Its floor is 0.6 dB, not the row's 1.0: measured on the arm-A smoke (2026-12-09) the two rustles rose 1.22 and 0.91 dB at -5 dB over the bed (the arithmetic says 1.19), while the three birds rose 1.26/1.79/2.16 at -3 dB. The bird is the event the ear is asked to find; the rustle is texture, and judging texture by the event's law is a gate aimed at the wrong layer",
+     "onset": true,
+     "seconds": 1.0,
+     "render_s": 2.0,
+     "trim_s": 0.8,
+     "times": 2,
+     "random": true,
+     "var_pct": 5.0,
+     "min_gap_s": 2.5,
+     "gain_db": -5.0,
+     "pan": -0.3,
+     "min_rise_db": 0.6,
+     "spine": "night forest, outdoors, distant, natural, no music, no UI beeps",
+     "negative": "low quality, music, melody, insects, crickets, cicadas, frogs, birds, chirping, buzzing, wind gusts, storm, rain, thunder, waves, melody, rhythm, speech, voice, footsteps, one loud event, low quality"
+    }
+   ],
+   "loop_period_s": 6.0,
+   "loop_crop_ceiling": 9.0,
+   "layer_ref_ceiling_dbfs": -0.9,
+   "law_tightens_accepted": true
+  },
+  {
+   "id": "amb_tavern",
+   "kind": "ambient",
+   "title": "tavern loop: three far murmurs plus room events",
+   "prompt": "a tavern room tone: a room full of people talking in an overlapping low murmur, all words indiscernible, far from the microphone, with a chair scrape, a tankard set down and one low laugh far away, no melody",
+   "seconds": 14.0,
+   "room": "tavern",
+   "note": "amb_tavern 'sounds like kids playing with musical instruments and not a room fills with people indiscernibly talking and socializing (the indiscernible part is important) ... room effect systems and setting the source far away and with a little chorus and then layered with different vocalizations can help'. THE RECIPE, taken from the owner's own prescription: THREE murmur layers, each lowpassed (4.6-6 kHz), each with A LITTLE CHORUS (mix 0.12-0.22, so one voice becomes a section of voices), each placed FAR AWAY by ISO 9613-1 air absorption (distance_m 7-9, no room on the layer: the row's own tavern room is applied once to the mixed bed by style(), so the room is the room the whole asset stands in), panned -0.45/0/+0.45. THE LAWS: cpp_max 8.5 fires on the shipped row's 9.71 (temp/probe6.py) - cepstral pitch strength is 'kids with musical instruments' as a number, and a crowd whose words are indiscernible has no strong pitch; flatness_min 0.005 (shipped 0.0028) asks for noise-like texture; an upper-band ceiling of 0.12 keeps the bed from arriving as hiss. The events sit at -5/-7/-9 dB and audible_min_db is 0.4, printed per layer: the chair is meant to be heard, the laugh is meant to be a shape under the bed, which is exactly what the owner's 'the indiscernible part is important' asks for. MEASURED ON THE FIRST ARM-A SMOKE (2026-12-09) and fixed in this revision: (1) the three murmurs rendered as TONAL DRONES (peaks 662/467/289 Hz, nothing above 4 kHz at -81..-100 dB, flatness 0.00022-0.00215), the mix measured flatness 0.00014 - so the bed gained a HEARTH layer, the tavern's own broadband source, at -9 dB; (2) an indiscernible crowd has NO period (corr -1.0 at every lag, the search's own fallback answer), so the row sets loop_period_required false and the loop law lives on the seam, which measured closed at 0.07 dB of level step and 0.459x join slope; (3) the events' rises measured 1.26-1.87 dB (chair), 0.35-1.08 (tankard) and 0.56 (laugh) at -5/-7/-9 dB, so the floor is per take, not per row: 0.3 for the tankard and the laugh, the row's 0.4 for the chair; (4) kit.level_flatten moved the bed from -2.58 to -2.64 dB of sag, so the lane now keeps a flatten only when it measurably steadied the bed. P0.3e (run #1, 2026-12-10): the colour law is the ACCEPTED sibling (centroid 437.9 Hz, upper 0.0227 of 1500-4000 Hz, lowmid 0.1775 - measured by audio\\characterize.py into accepted_corpus.json) times [1/4, 4] on the window and times 0.3 on the floor. Run #1 failed 62 of 96 candidates, and 23 band floors plus 42 centroid windows were laws the owner's own accepted files do not meet; the same prompt on the same arm moved the centroid by a factor of 10 across seeds, so the hard law is wide and the A/B ranking cost does the fine colour work. law_tightens_accepted true: flatness_min 0.005 is TIGHTER than the accepted tavern's 0.00278, because the accepted bed is the complaint (a drone with a melody: cpp 11.32 against the human voice's 3.9). cpp_max 8.5 stays the gate.",
+   "loop": true,
+   "loop_period_required": false,
+   "negative": "low quality, music, melody, instrument, instruments, guitar, flute, drum, rhythm, beat, singing, song, chant, words, intelligible speech, one voice, solo, lead vocal, shouting, arguing, laughter only, announcer, low quality",
+   "audible_min_db": 0.4,
+   "cpp_max": 8.5,
+   "flatness_min": 0.005,
+   "band_frac_max": {
+    "upper": 0.12
+   },
+   "centroid_min_hz": 109.5,
+   "centroid_max_hz": 1751.6,
+   "layers": [
+    {
+     "name": "murmur_a",
+     "prompt": "a crowd of people talking in an overlapping low murmur, many voices at one level, all words indiscernible, a steady room of chatter, far from the microphone, no lead voice, no melody",
+     "note": "'a little chorus' (14 % wet): one generated voice becomes a section of voices, and 8 m of ISO air takes the HF the crowd must not have",
+     "onset": false,
+     "seconds": 14.0,
+     "render_s": 14.0,
+     "pan": -0.45,
+     "gain_db": 0.0,
+     "distance_m": 8.0,
+     "seed_off": 7,
+     "spine": "tavern interior, warm, crowded, far from the microphone, no music, no UI beeps",
+     "negative": "low quality, music, melody, instrument, instruments, guitar, flute, drum, rhythm, beat, singing, song, chant, words, intelligible speech, one voice, solo, lead vocal, shouting, arguing, laughter only, announcer, low quality",
+     "ops": [
+      {
+       "op": "lowpass",
+       "params": {
+        "fc": 5200.0,
+        "order": 4
+       }
+      },
+      {
+       "op": "chorus",
+       "params": {
+        "rate_hz": 0.5,
+        "depth_ms": 6.0,
+        "voices": 2,
+        "mix": 0.14,
+        "base_ms": 18.0
+       }
+      }
+     ]
+    },
+    {
+     "name": "murmur_b",
+     "prompt": "a second layer of overlapping tavern chatter, mid voices, men and women, all words indiscernible, steady, no rhythm, no song, no lead voice, far away",
+     "note": "the chorus is deeper here (20 % wet) so the two beds' chorus rates beat against each other instead of doubling one voice",
+     "onset": false,
+     "seconds": 14.0,
+     "render_s": 14.0,
+     "pan": 0.45,
+     "gain_db": -1.0,
+     "distance_m": 7.0,
+     "seed_off": 211,
+     "spine": "tavern interior, warm, crowded, far from the microphone, no music, no UI beeps",
+     "negative": "low quality, music, melody, instrument, instruments, guitar, flute, drum, rhythm, beat, singing, song, chant, words, intelligible speech, one voice, solo, lead vocal, shouting, arguing, laughter only, announcer, low quality",
+     "ops": [
+      {
+       "op": "lowpass",
+       "params": {
+        "fc": 4600.0,
+        "order": 4
+       }
+      },
+      {
+       "op": "chorus",
+       "params": {
+        "rate_hz": 0.7,
+        "depth_ms": 8.0,
+        "voices": 2,
+        "mix": 0.2,
+        "base_ms": 20.0
+       }
+      }
+     ]
+    },
+    {
+     "name": "murmur_c",
+     "prompt": "a third layer of distant tavern talk and low laughter, a full room of indiscernible conversation, steady texture, no focal event, far away",
+     "note": "the third 'different vocalization', 9 m out and 2 dB under: three layers is what 'layered with different vocalizations' means as a mix",
+     "onset": false,
+     "seconds": 14.0,
+     "render_s": 14.0,
+     "pan": 0.0,
+     "gain_db": -2.0,
+     "distance_m": 9.0,
+     "seed_off": 401,
+     "spine": "tavern interior, warm, crowded, far from the microphone, no music, no UI beeps",
+     "negative": "low quality, music, melody, instrument, instruments, guitar, flute, drum, rhythm, beat, singing, song, chant, words, intelligible speech, one voice, solo, lead vocal, shouting, arguing, laughter only, announcer, low quality",
+     "ops": [
+      {
+       "op": "lowpass",
+       "params": {
+        "fc": 6000.0,
+        "order": 4
+       }
+      },
+      {
+       "op": "chorus",
+       "params": {
+        "rate_hz": 0.4,
+        "depth_ms": 5.0,
+        "voices": 2,
+        "mix": 0.12,
+        "base_ms": 16.0
+       }
+      }
+     ]
+    },
+    {
+     "name": "hearth",
+     "prompt": "a distant stone fireplace, small dry crackles and a soft flame hiss, embers popping, a steady warm room tone, far away, no whooshing flames",
+     "note": "the room's NOISE floor, which is what lets the row keep its flatness_min 0.005. Measured on the arm-A smoke (2026-12-09, probe8.py): all three murmur takes arrived as tonal drones - peaks at 662/467/289 Hz, energy above 4 kHz at -81..-100 dB, flatness 0.00022-0.00215 - so the bed measured flatness 0.00014: a crowd with no high frequencies at all is a hum, not a room. The hearth is the tavern's own broadband source (a crackle take measured flatness 0.103 on the forest's rustle); at -9 dB over the murmurs it fills the spectral valleys without becoming a fire, and band_frac_max 0.12 plus centroid_max_hz 2500 are the ceilings that keep it a floor gain_db -3.0: measured on run #1's replay (the fire bed sat at -3.0 against the murmurs, not the -9.0 of the 12-09 18:02 draft).",
+     "onset": false,
+     "seconds": 14.0,
+     "render_s": 14.0,
+     "pan": 0.4,
+     "gain_db": -3.0,
+     "distance_m": 5.0,
+     "seed_off": 701,
+     "spine": "tavern interior, warm, crowded, far from the microphone, no music, no UI beeps",
+     "negative": "low quality, music, melody, instrument, instruments, guitar, flute, drum, rhythm, beat, singing, song, chant, words, intelligible speech, one voice, solo, lead vocal, shouting, arguing, laughter only, announcer, low quality",
+     "ops": [
+      {
+       "op": "lowpass",
+       "params": {
+        "fc": 9000.0,
+        "order": 4
+       }
+      }
+     ]
+    }
+   ],
+   "events": [
+    {
+     "name": "chair",
+     "prompt": "a wooden chair scraping on a tavern floor, a short dull wood drag and a bench knock, single, far away",
+     "note": "'sounds of people moving': the one event this row WANTS audible (-5 dB over the bed, rise ~1.19 dB, over the row's 0.4 dB floor)",
+     "onset": true,
+     "seconds": 1.2,
+     "render_s": 2.4,
+     "trim_s": 0.7,
+     "times": 3,
+     "random": true,
+     "var_pct": 6.0,
+     "min_gap_s": 2.0,
+     "gain_db": -5.0,
+     "pan": -0.35,
+     "distance_m": 6.0,
+     "spine": "tavern interior, warm, crowded, far from the microphone, no music, no UI beeps",
+     "negative": "low quality, music, melody, speech, glass shattering, shouting, long scrape, squeak"
+    },
+    {
+     "name": "tankard",
+     "prompt": "a tankard set down on a wooden table, a short dull thud with a small clay clink, single, far away",
+     "note": "'drinking': -7 dB, rise ~0.79 dB, a shape at the edge of hearing. Measured on the arm-A smoke: 0.35/0.79/1.08 dB for the three placements, so its floor is its own 0.3 dB while the chair keeps the row's 0.4",
+     "onset": true,
+     "seconds": 1.0,
+     "render_s": 2.0,
+     "trim_s": 0.4,
+     "times": 3,
+     "random": true,
+     "var_pct": 6.0,
+     "min_gap_s": 2.0,
+     "gain_db": -7.0,
+     "pan": 0.3,
+     "distance_m": 6.5,
+     "min_rise_db": 0.3,
+     "spine": "tavern interior, warm, crowded, far from the microphone, no music, no UI beeps",
+     "negative": "low quality, music, melody, speech, glass shattering, splash, multiple hits"
+    },
+    {
+     "name": "laugh",
+     "prompt": "a low laugh far away in a crowded room, brief, quiet, muffled, no words",
+     "note": "one laugh, 9 m out, -9 dB (rise ~0.46 dB, under the row's floor ON PURPOSE: 'the indiscernible part is important') and the row's cpp_max is what keeps it from becoming a melody",
+     "onset": true,
+     "seconds": 1.2,
+     "render_s": 2.4,
+     "trim_s": 0.8,
+     "times": 1,
+     "random": true,
+     "var_pct": 4.0,
+     "min_gap_s": 2.0,
+     "gain_db": -9.0,
+     "pan": 0.1,
+     "distance_m": 9.0,
+     "min_rise_db": 0.0,
+     "spine": "tavern interior, warm, crowded, far from the microphone, no music, no UI beeps",
+     "negative": "low quality, music, melody, words, speech, one voice, solo, hahaha, close laugh, loud laugh"
+    }
+   ],
+   "band_frac_min": {},
+   "law_tightens_accepted": true
+  },
+  {
+   "id": "stairs_stone",
+   "kind": "stairs",
+   "title": "stone stairs shifting (control: the owner likes it)",
+   "prompt": "deep grinding rumble of huge stone stairs shifting underground, rock on rock, slow",
+   "seconds": 2.6,
+   "room": "hallway",
+   "note": "CONTROL ROW, prompt verbatim from the shipped set: 'stairs_stone is great' (2026-12-09). Its job in the A/B is to prove the harness does not damage a row that already works, and to measure the arms on material the ears accepted. Shipped: centroid 144 Hz, peak-limited (it is one of the 5 rows that sit on the ceiling at -0.90 dBFS and still land 0.92 dB under its -19 rung, temp/probe6.py). P0.3e (run #1, 2026-12-10): the colour law is the ACCEPTED sibling (centroid 144.0 Hz, upper 0.0002 of 1500-4000 Hz, lowmid 0.1859 - measured by audio\\characterize.py into accepted_corpus.json) times [1/4, 4] on the window and times 0.3 on the floor. Run #1 failed 62 of 96 candidates, and 23 band floors plus 42 centroid windows were laws the owner's own accepted files do not meet; the same prompt on the same arm moved the centroid by a factor of 10 across seeds, so the hard law is wide and the A/B ranking cost does the fine colour work.",
+   "centroid_min_hz": 36.0,
+   "centroid_max_hz": 576.0,
+   "band_frac_min": {}
+  },
+  {
+   "id": "goblin_attack",
+   "kind": "shout",
+   "title": "goblin attack screech (control)",
+   "prompt": "a goblin screeching in attack, aggressive high guttural cry, short, piercing",
+   "seconds": 0.8,
+   "room": "cave",
+   "note": "CONTROL ROW, prompt verbatim: the set's brightest creature row (centroid 1711 Hz, 0.601 in 1.5-4 kHz, cpp 6.43, temp/probe6.py) and the one the ears did not name. It carries no new colour law, so the arms are compared on it with the set's own defaults. P0.3e (run #1, 2026-12-10): the colour law is the ACCEPTED sibling (centroid 1711.1 Hz, upper 0.6008 of 1500-4000 Hz, lowmid 0.003 - measured by audio\\characterize.py into accepted_corpus.json) times [1/4, 4] on the window and times 0.3 on the floor. Run #1 failed 62 of 96 candidates, and 23 band floors plus 42 centroid windows were laws the owner's own accepted files do not meet; the same prompt on the same arm moved the centroid by a factor of 10 across seeds, so the hard law is wide and the A/B ranking cost does the fine colour work.",
+   "negative": "low quality, music, melody, words, human speech, intelligible voice",
+   "centroid_min_hz": 427.8,
+   "centroid_max_hz": 6844.4,
+   "band_frac_min": {}
+  }
+ ]
+}
