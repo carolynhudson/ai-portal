@@ -119,7 +119,17 @@ if ($isAdmin) {
     $addr = @($rule | Get-NetFirewallAddressFilter | Select-Object -ExpandProperty RemoteAddress) -join ","
     Check "firewall rule 8097 portal-only" ($null -ne $rule -and $addr -eq "192.168.1.228") ("RemoteAddress " + $addr)
 } else {
-    Write-Host "SKIP  firewall rule (reading NetFirewallRule needs an elevated shell)" -ForegroundColor Yellow
+    # netsh reads a rule's filters WITHOUT elevation (measured 2026-12-11), and
+    # this rule is the door's ONLY authentication - so the check that proves the
+    # gate must not be the one that skips. Get-NetFirewallRule is the richer read
+    # (an elevated shell); netsh is the one a normal shell can prove.
+    $rarg = 'name=ai-forge audio-mcp (portal only)'
+    $txt = & netsh advfirewall firewall show rule $rarg 2>&1
+    $on = @($txt | Select-String -Pattern "^Enabled:\s+Yes").Count
+    $lport = @($txt | Select-String -Pattern "^LocalPort:\s+8097\b").Count
+    $rip = @($txt | Select-String -Pattern "^RemoteIP:\s+192\.168\.1\.228-192\.168\.1\.228\b").Count
+    Check "firewall rule 8097 portal-only" ($on -eq 1 -and $lport -eq 1 -and $rip -eq 1) `
+        ("netsh: Enabled=Yes Direction=In TCP LocalPort=8097 RemoteIP=192.168.1.228")
 }
 
 if ($Full) {

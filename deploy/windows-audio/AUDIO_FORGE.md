@@ -9,8 +9,11 @@ recorded 2026-12-01; nothing is claimed until its phase's gate prints measured
 values. This file is the lane map; the image forge's lane map lives in
 `C:\forge\llama\BUILD.md`, same discipline.
 Next: the render round on the 51 replay findings (plus the smoke's `rustle` and
-`ambient` findings), and the owner's two elevation steps (the autostart task and
-the 8097 firewall rule).
+`ambient` findings), P2 (the portal's own MCP row for the door) and P3 (meshd
+audio cards). The owner's two elevation steps are **done 2026-12-11** (task
+`ai-forge-audio-mcp` registered, 8097 gated to `192.168.1.228`), and the kit is
+merged into the portal repo as `deploy/windows-audio` (branch
+`audio-forge-kit`, not pushed - see P4 below).
 
 ## What it is
 
@@ -1078,10 +1081,44 @@ response.
   Exit 0. The door's own analysis verdict on a free-form ask prints as `NOTE`
   (material for the render round), `-Strict` makes it a failure.
 * **P0.6** **DONE** door (`tools\audio_mcp.py` :8097) + registry row + firewall +
-  autostart + `verify_audio.ps1` + meshd service cards + bench post + memory.
-  Gate: all PASS.
+  autostart + `verify_audio.ps1` + bench post + memory. Gate: all PASS. (The
+  line used to also claim "meshd service cards": measured 2026-12-11, the
+  registry **row** ships and the **cards** do not - see P4 and P3 below.)
 * **P1** voice engines in isolated venvs (`C:\forge\venv_voice\*`), each with an
   audition gate (recall/lp/cpp). Fish lanes marked licence-restricted in cards.
+* **P4 (the merge into the portal project) DONE kit-side 2026-12-11** - the kit
+  now also lives in the portal repo `ai-portal` as **`deploy/windows-audio/`**
+  (the image forge's shape), with portal-side gates
+  (**`tests/test_windows_audio.py`: 12 tests, 0 failed** - the same file runs
+  here with the kit venv) and a portal-facing doc
+  (**`docs/AUDIO_FORGE_PROPOSAL.md`**). Branch `audio-forge-kit`, commit
+  `0070781`, **not pushed**: pushing is the portal's push gate.
+  * **Sync law (drift is the failure mode):** `C:\forge\kit` is the live source
+    (the door runs from it), `deploy/windows-audio/` is the deploy copy. After
+    any kit change: re-copy the changed file into the deploy folder, run
+    `parse_check.ps1` and `tests/test_windows_audio.py`. A copy that drifts
+    fails a portal test, not the next box's install.
+  * **The mesh registration, measured (meshd 0.3.2):** the node's mesh door
+    publishes `C:\forge\etc\services.json`, so announcing a service is **a
+    registry row** (data, read per request - no rebuild, no restart): added
+    `audio-mcp` (port 8097, task `ai-forge-audio-mcp`, launcher, health, idle
+    policy). `node_services` answers `audio-mcp 8097 status enabled observed
+    running drift=False`; `mesh_service {action: status|start}` answers
+    `state: running` (the launcher's port guard makes start idempotent).
+    `node_caps` answers **22 cards (16 image-forge + 6 llm-router), 0 audio
+    cards**: `normalize_cards` is hardcoded to the image forge's `forge_caps`
+    at :8096 and the router's model ids. So `mesh.place` cannot route by audio
+    capability yet - that is P3, and it is a Rust change in `mesh/meshd`
+    (portal-owned: build, deploy, plus the `pack: null` law from bench #44).
+  * Kit fix that fell out of the gates (`33cc15a`): `tools\fetch_models.ps1`
+    carried "license-gated repo? sign in" - a bare `?` in prose matches the
+    portal kit test's PS7 ternary net (`word? word`), so the kit's prose
+    avoids bare question marks and both copies stay byte-identical.
+  * Portal-side and open: **P2** the portal's own MCP row
+    (`{"type": "remote", "url": "http://RainbowBlock.local:8097/mcp"}` - there
+    is no UI page for this, it is a config row like the agent kit's `halo-kb`
+    door), and a **git remote for `C:\forge\kit`** (until one exists the merge
+    is a manual copy, which is how drift starts).
 
 ## Laws inherited (each cost money somewhere)
 
