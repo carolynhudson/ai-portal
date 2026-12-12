@@ -1,4 +1,4 @@
-# install_forge.ps1 - image-forge remote backend installer (RainbowBlock.local)
+# install_forge.ps1 - image-forge remote backend installer (RainbowBlock.home.lan)
 #
 # What this is: the Windows-side half of the "image forge" MCP plan
 # (docs/IMAGE_FORGE_PROPOSAL.md on the Halo box). ComfyUI + the ComfyUI-GGUF
@@ -9,7 +9,7 @@
 # Run as the normal desktop user (no admin):  Set-ExecutionPolicy -Scope Process Bypass -Force; .\install_forge.ps1
 # Idempotent: safe to re-run; every step checks before acting.
 # Requires internet. ~35 GB of downloads (see model_files.json); the
-# copy_from_halo rows arrive over SFTP from halo.local instead.
+# copy_from_halo rows arrive over SFTP from halo.home.lan instead.
 
 param(
     [string]$Root = "C:\forge",
@@ -147,7 +147,7 @@ if (-not $SkipModels) {
     foreach ($row in $Inv.hf) { Get-Hf $row }
     if ($IncludeGGUF) { foreach ($row in $Inv.hf_optional_gguf) { Get-Hf $row } }
 }
-Say "copy-from-halo list (SFTP from halo.local; the installer cannot reach the Halo box):"
+Say "copy-from-halo list (SFTP from halo.home.lan; the installer cannot reach the Halo box):"
 foreach ($row in $Inv.copy_from_halo) { Say ("  {0}  ->  ComfyUI\models\{1}" -f $row.from, $row.to) }
 
 # ---------------------------------------------------------------- summary
@@ -156,4 +156,4 @@ Say "  1. firewall (admin):  .\firewall_forge.ps1"
 Say "  2. autostart:         .\register_autostart.ps1"
 Say "  3. start now:         .\start_comfyui.ps1"
 Say "  4. verify:            .\verify_forge.ps1"
-Say "  5. from the Halo box: curl http://RainbowBlock.local:8188/system_stats"
+Say "  5. from the Halo box: curl http://RainbowBlock.home.lan:8188/system_stats"

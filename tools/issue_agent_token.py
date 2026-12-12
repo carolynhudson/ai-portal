@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Issue a mesh identity (docs/MESH_PROPOSAL.md, phase P0).
 
-    python3 tools/issue_agent_token.py rainbowblock --machine RainbowBlock.local
+    python3 tools/issue_agent_token.py rainbowblock --machine RainbowBlock.home.lan
 
 Prints the token **once**, with a paste-ready `mcp` block for the peer's
 opencode.json. The portal stores the token's hash and can never show it

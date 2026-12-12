@@ -1,7 +1,7 @@
 <#
 check_agent_link.ps1 - proves this box can reach the Halo llama.cpp router.
 
-Run from the agent folder on RainbowBlock.local:
+Run from the agent folder on RainbowBlock.home.lan:
 
   powershell -ExecutionPolicy Bypass -File .\check_agent_link.ps1
 

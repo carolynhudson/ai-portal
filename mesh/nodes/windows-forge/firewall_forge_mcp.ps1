@@ -1,9 +1,9 @@
 # firewall_forge_mcp.ps1 - scope the image-forge MCP port to the portal box
 # (self-elevates). forge_mcp.py has NO authentication, like ComfyUI: the
-# firewall IS the security model. Inbound 8096 allowed ONLY from halo.local.
+# firewall IS the security model. Inbound 8096 allowed ONLY from halo.home.lan.
 # NetSecurity cmdlets, NOT netsh (netsh context broken on this box).
 param(
-    [string]$PortalIp = "192.168.1.228",   # halo.local (static lease: verify)
+    [string]$PortalIp = "192.168.1.228",   # halo.home.lan (static lease: verify)
     [int]$Port = 8096,
     [string]$RuleName = "ai-forge forge-mcp (portal only)"
 )

@@ -92,7 +92,7 @@ impl Hub {
             "ssh -i {} -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new",
             self.cfg.mirror.key
         );
-        // proven pair channel: root -> meshops@pihole2.local staging -> sudo apply
+        // proven pair channel: root -> meshops@pihole2.home.lan staging -> sudo apply
         let a = Command::new("rsync")
             .args(["-aq", "--delete", "-e", &ssh, &format!("{}/", self.cfg.store), &format!("{}:meshhub-staging/", self.cfg.mirror.host)])
             .output();

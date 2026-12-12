@@ -1,7 +1,7 @@
-# start_agent_server.ps1 - OpenCode LAN server for the forge kit (RainbowBlock.local)
+# start_agent_server.ps1 - OpenCode LAN server for the forge kit (RainbowBlock.home.lan)
 #
 # What: runs `opencode serve` bound to the LAN, working folder = this kit,
-# so halo.local's agent can drive forge maintenance over the OpenCode HTTP API.
+# so halo.home.lan's agent can drive forge maintenance over the OpenCode HTTP API.
 #
 # Security model (audited 2026-11-12):
 #   - inbound TCP 24096 allowed ONLY from the portal box 192.168.1.228
@@ -57,7 +57,7 @@ Start-Process -FilePath $cli.FullName -ArgumentList @("serve", "--hostname", $Li
     -RedirectStandardOutput $logOut -RedirectStandardError $logErr
 
 # STABLE credentials: same token as the llama router (one mesh token law).
-(@{ url = ("http://RainbowBlock.local:{0}" -f $Port);
+(@{ url = ("http://RainbowBlock.home.lan:{0}" -f $Port);
     user = "opencode"; password_file = $KeyFile; port = $Port;
     note = "password = contents of password_file; opencode-cli 2.2.7 enforces NO auth (firewall gates the port)" } |
     ConvertTo-Json) | Set-Content -Path $meta -Encoding ASCII

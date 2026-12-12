@@ -63,7 +63,7 @@ PORTAL_SETTINGS: dict[str, dict[str, Any]] = {
     "remote_forge_url": {
         "kind": "text",
         "shape": "url",
-        "default": "http://RainbowBlock.local:8188",
+        "default": "http://RainbowBlock.home.lan:8188",
         "help": "Base URL of the remote ComfyUI image forge (the Windows box). "
                 "The portal probes it and links to it; no credentials in the URL.",
     },
@@ -340,7 +340,7 @@ def validate_remote_forge_url(value: Any) -> dict[str, Any]:
         out["error"] = f"scheme must be http or https (got {u.scheme or 'none'!r})"
         return out
     if not u.hostname:
-        out["error"] = "the URL needs a host, e.g. http://RainbowBlock.local:8188"
+        out["error"] = "the URL needs a host, e.g. http://RainbowBlock.home.lan:8188"
         return out
     if u.username or u.password:
         out["error"] = ("credentials do not go in the URL - ComfyUI has no auth; "

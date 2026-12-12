@@ -1,6 +1,6 @@
 # mesh_selfheal.ps1 - node-cert self-heal at launch (bench #41/#42, docs/mesh-forge-enroll.md
 # "Re-enroll (self-heal)"). The portal mints a fresh forge leaf nightly and stages it at
-# cortana@halo.local:~/ai/state/mesh/forge-bundle/{cert.crt,cert.key} (0600, 24 h leaf;
+# cortana@halo.home.lan:~/ai/state/mesh/forge-bundle/{cert.crt,cert.key} (0600, 24 h leaf;
 # expiry = revocation, so a stale bundle is refused). Rule: if cert.crt notAfter < 6 h,
 # pull, install, KEEP identity-forge.key untouched (grants ride the age pubkey), verify
 # meshctl nodes + get subagent-key (length only - the key is NEVER printed).
@@ -14,7 +14,7 @@ $ErrorActionPreference = 'Continue'
 $meshdir = Join-Path $env:USERPROFILE '.mesh'
 $meshctl = 'C:\forge\etc\mesh\meshctl.exe'
 $log = 'C:\forge\logs\mesh_selfheal.log'
-$staged = 'cortana@halo.local:/home/cortana/ai/state/mesh/forge-bundle'
+$staged = 'cortana@halo.home.lan:/home/cortana/ai/state/mesh/forge-bundle'
 
 function Log($msg) {
     $line = (Get-Date -Format 's') + '  ' + $msg

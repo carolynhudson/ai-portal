@@ -2,7 +2,7 @@
 # portal box (self-elevates). OpenAI API is key-protected AND firewall-gated.
 # NetSecurity cmdlets, NOT netsh (netsh context broken on this box).
 param(
-    [string]$PortalIp = "192.168.1.228",   # halo.local (static lease: verify)
+    [string]$PortalIp = "192.168.1.228",   # halo.home.lan (static lease: verify)
     [int]$Port = 8082,
     [string]$RuleName = "ai-forge llama-subagent (portal only)"
 )

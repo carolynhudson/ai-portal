@@ -4,7 +4,7 @@
 # Inbound 8092 allowed ONLY from the portal IP. NetSecurity cmdlets, NOT netsh
 # (netsh context broken on this box). ASCII only.
 param(
-    [string]$PortalIp = "192.168.1.228",   # halo.local (static lease: verify)
+    [string]$PortalIp = "192.168.1.228",   # halo.home.lan (static lease: verify)
     [int]$Port = 8092,
     [string]$RuleName = "ai-forge meshd (portal only)"
 )

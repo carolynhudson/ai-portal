@@ -2,7 +2,7 @@
 # Same law as firewall_forge.ps1: NetSecurity cmdlets (netsh advfirewall context is
 # broken on this box), portal IP only, keep the IP not a name. Self-elevates.
 param(
-    [string]$PortalIp = "192.168.1.228",   # halo.local (static lease: verify)
+    [string]$PortalIp = "192.168.1.228",   # halo.home.lan (static lease: verify)
     [int]$Port = 8081,
     [string]$RuleName = "ai-forge llama prose (portal only)"
 )

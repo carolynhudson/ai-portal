@@ -1,7 +1,7 @@
 # firewall_forge_coder.ps1 - scope the coder-lane port (8083) to the portal box
 # (self-elevates). NetSecurity cmdlets, NOT netsh (netsh context broken here).
 param(
-    [string]$PortalIp = "192.168.1.228",   # halo.local (static lease: verify)
+    [string]$PortalIp = "192.168.1.228",   # halo.home.lan (static lease: verify)
     [int]$Port = 8083,
     [string]$RuleName = "ai-forge llama-coder (portal only)"
 )

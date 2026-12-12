@@ -13,7 +13,7 @@ try {
     $r = Invoke-RestMethod ("http://127.0.0.1:" + $m.port + "/api/info") `
         -Headers @{Authorization = ("Basic " + $b64)} -TimeoutSec 10
     Write-Host ("AGENT_SERVER_UP v" + $r.version + " pid " + $r.pid + " host " + $r.hostname)
-    Write-Host ("url: " + $m.url + " (portal-side check: from halo.local GET " + $m.url + "/api/info with Basic auth)")
+    Write-Host ("url: " + $m.url + " (portal-side check: from halo.home.lan GET " + $m.url + "/api/info with Basic auth)")
     exit 0
 } catch {
     Write-Host ("FAILED: " + $_.Exception.Message)

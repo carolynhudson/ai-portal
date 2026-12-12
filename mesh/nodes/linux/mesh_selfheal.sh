@@ -16,7 +16,7 @@ ROLES="${MESH_ROLES:-node}"
 M="${MESHD_MESHCTL:-$HOME/.local/bin/meshctl}"
 MESHDIR="$HOME/.mesh"
 ROOT_CA="${MESH_ROOT_CA:-$HOME/.mesh/root_ca.crt}"
-STAGED="${MESH_STAGED:-halo.local:~/ai/state/mesh/${NODE}-bundle}"
+STAGED="${MESH_STAGED:-halo.home.lan:~/ai/state/mesh/${NODE}-bundle}"
 SSH_KEY="${MESH_SSH_KEY:-}"
 LOG="${MESH_HEAL_LOG:-${MESHD_ROOT:-$HOME/forge}/logs/mesh_selfheal.log}"
 mkdir -p "$(dirname "$LOG")" 2>/dev/null

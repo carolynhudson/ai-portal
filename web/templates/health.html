@@ -235,7 +235,7 @@
   <div class="kv"><span class="k">mesh IPv6 prefix</span><b>
     {%- if prefixwatch.changed %} ROTATED {{ prefixwatch.prev }} → {{ prefixwatch.prefix }} — re-paste router IPv6 DNS: {{ prefixwatch.pastes }}
     {%- elif prefixwatch.prefix %} {{ prefixwatch.prefix }} — stable
-    {%- else %} not probed — press refresh (probes pihole.local over ssh){% endif %}</b></div>
+    {%- else %} not probed — press refresh (probes pihole.home.lan over ssh){% endif %}</b></div>
   <h3 style="margin-top:14px">Mesh trail</h3>
   {% if mesh.events %}
   <div class="scroll"><table>

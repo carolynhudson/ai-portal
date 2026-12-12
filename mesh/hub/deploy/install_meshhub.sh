@@ -5,9 +5,9 @@ set -e
 ROLE="${1:?usage: install_meshhub.sh primary|standby  (BIN=/path env)}"
 BIN="${BIN:?BIN=/path/to/meshhub binary required}"
 if [ "$ROLE" = primary ]; then
-  MIRROR_ENABLED=true;  MIRROR_HOST=meshops@pihole2.local
+  MIRROR_ENABLED=true;  MIRROR_HOST=meshops@pihole2.home.lan
 else
-  MIRROR_ENABLED=false; MIRROR_HOST=meshops@pihole.local
+  MIRROR_ENABLED=false; MIRROR_HOST=meshops@pihole.home.lan
 fi
 test -x "$BIN"
 install -m 755 "$BIN" /usr/local/bin/meshhub

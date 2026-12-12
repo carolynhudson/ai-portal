@@ -1,11 +1,11 @@
 # firewall_forge.ps1 - scope ComfyUI's port to the portal box (RUN AS ADMIN)
 #
 # ComfyUI's API has NO authentication. The security model is the firewall:
-# inbound 8188 is allowed ONLY from the portal (halo.local). Same trust domain
+# inbound 8188 is allowed ONLY from the portal (halo.home.lan). Same trust domain
 # the harness joined on Oct-25 (LAN-exposed opencode behind Basic auth); this
 # rule is deliberately narrower.
 param(
-    [string]$PortalIp = "192.168.1.228",   # halo.local (static lease: verify)
+    [string]$PortalIp = "192.168.1.228",   # halo.home.lan (static lease: verify)
     [int]$Port = 8188,
     [string]$RuleName = "ai-forge comfyui (portal only)"
 )

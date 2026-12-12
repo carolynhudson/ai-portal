@@ -1,7 +1,7 @@
 {
   "_comment": [
     "The image-forge remote backend's model inventory. install_forge.ps1 downloads",
-    "the 'hf' rows from Hugging Face; the 'copy' rows come from halo.local over SFTP",
+    "the 'hf' rows from Hugging Face; the 'copy' rows come from halo.home.lan over SFTP",
     "(paths under 'from' are on the Halo box) - they are already paid for, no re-download.",
     "Dest folders are relative to the ComfyUI root (C:\\forge\\ComfyUI by default);",
     "a 'dest' field downloads the file from the repo path in 'file' and moves it to 'dest'.",
@@ -67,6 +67,6 @@
   "verify": {
     "endpoint": "http://127.0.0.1:8188",
     "probe": "GET /system_stats",
-    "from_halo": "curl -s http://RainbowBlock.local:8188/system_stats"
+    "from_halo": "curl -s http://RainbowBlock.home.lan:8188/system_stats"
   }
 }

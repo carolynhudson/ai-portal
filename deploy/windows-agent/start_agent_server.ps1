@@ -1,7 +1,7 @@
-# start_agent_server.ps1 - OpenCode LAN server for the forge kit (RainbowBlock.local)
+# start_agent_server.ps1 - OpenCode LAN server for the forge kit (RainbowBlock.home.lan)
 #
 # What: runs `opencode serve` bound to the LAN, working folder = this kit,
-# so halo.local's agent can drive forge maintenance (update MCP service
+# so halo.home.lan's agent can drive forge maintenance (update MCP service
 # glue, fix kit scripts, run verify) over the OpenCode HTTP API.
 #
 # Security model (mirrors firewall_forge.ps1 for port 8188):
@@ -44,7 +44,7 @@ Push-Location $PSScriptRoot
         Write-Host $line
         if ($line -like "*server password *") {
             $pw = ($line -split "server password ")[1].Trim()
-            (@{ url = ("http://RainbowBlock.local:{0}" -f $Port);
+            (@{ url = ("http://RainbowBlock.home.lan:{0}" -f $Port);
                 user = "opencode"; password = $pw; port = $Port } |
                 ConvertTo-Json) | Set-Content -Path $meta -Encoding ASCII
             Write-Host "credentials written to $meta"

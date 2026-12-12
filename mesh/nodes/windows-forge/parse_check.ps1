@@ -1,7 +1,7 @@
 <#
 parse_check.ps1 - preflight parser check for every .ps1 in this kit.
 
-Run it on RainbowBlock.local BEFORE install_forge.ps1:
+Run it on RainbowBlock.home.lan BEFORE install_forge.ps1:
 
   powershell -ExecutionPolicy Bypass -File parse_check.ps1
 

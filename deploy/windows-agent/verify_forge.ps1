@@ -27,7 +27,7 @@ foreach ($row in ($Inv.hf + $Inv.copy_from_halo)) {
 }
 # 4. from the Halo box (printed reminder; run there):
 Write-Host ""
-Write-Host "portal-side check (run on halo.local):" -ForegroundColor Cyan
-Write-Host "  curl -s http://RainbowBlock.local:$Port/system_stats"
-Write-Host "  Test-NetConnection RainbowBlock.local -Port $Port   (run on halo.local, if enabled)"
+Write-Host "portal-side check (run on halo.home.lan):" -ForegroundColor Cyan
+Write-Host "  curl -s http://RainbowBlock.home.lan:$Port/system_stats"
+Write-Host "  Test-NetConnection RainbowBlock.home.lan -Port $Port   (run on halo.home.lan, if enabled)"
 exit $fail

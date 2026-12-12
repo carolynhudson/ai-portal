@@ -514,7 +514,7 @@ def tool_plate(a):
                tuple(int(x) for x in arr[S - 3, 2]), tuple(int(x) for x in arr[S - 3, S - 3])]
     ok = all(c == PLATE for c in corners)
     res = {"ok": ok, "out_path": path, "bytes": size, "corner_pixels": corners,
-           "files_url": "http://RainbowBlock.local:%d/files/%s" % (PORT, out_name)}
+           "files_url": "http://RainbowBlock.home.lan:%d/files/%s" % (PORT, out_name)}
     if not ok:
         res["violations"] = ["plate corners not pure by construction"]
     return res
@@ -535,7 +535,7 @@ def tool_scale(a):
         fn = "%s_%d.png" % (base, s)
         p, sz = save_out(small, fn)
         files.append({"px": s, "path": p, "bytes": sz,
-                      "files_url": "http://RainbowBlock.local:%d/files/%s" % (PORT, fn)})
+                      "files_url": "http://RainbowBlock.home.lan:%d/files/%s" % (PORT, fn)})
     cell, pad = 540, 20
     canvas = Image.new("RGB", (cell * len(ladder) + pad * (len(ladder) + 1), cell + 20), (24, 28, 36))
     x = pad
@@ -549,7 +549,7 @@ def tool_scale(a):
     mpath, msz = save_out(canvas, mname)
     return {"ok": True, "files": files,
             "montage": {"path": mpath, "bytes": msz,
-                        "files_url": "http://RainbowBlock.local:%d/files/%s" % (PORT, mname)}}
+                        "files_url": "http://RainbowBlock.home.lan:%d/files/%s" % (PORT, mname)}}
 
 
 def tool_getfile(a):
