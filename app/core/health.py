@@ -957,7 +957,7 @@ def _prefix_probe() -> str | None:
     """The pihole.local GUA prefix (first four hextets) over ssh, '' -> None."""
     key = str(Path.home() / "ai/config/ssh/mesh_admin")
     out = _run(["ssh", "-i", key, "-o", "BatchMode=yes", "-o", "ConnectTimeout=6",
-                "meshops@pihole.local",
+                "meshops@pihole.home.lan",
                 "ip -6 addr show scope global | awk '/inet6/{print $2; exit}'"],
                timeout=12)
     addr = (out.strip().split("/")[0] if out.strip() else "")
