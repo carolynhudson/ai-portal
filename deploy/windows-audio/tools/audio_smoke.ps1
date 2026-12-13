@@ -60,6 +60,14 @@ function McpCall([string]$name, $toolArgs, [int]$timeoutSec = 120) {
 # the prompts: the kit's own law is that the PROMPT OWNS THE SOURCE at
 # conversational level and the DSP owns the distance, so none of these ask for
 # "far away" (that is how a bed prompt renders silence: measured, memory 396).
+# P0.7 (measured 2026-12-13, temp/prompt_law2.py): NAME THE SOURCES, NOT THE
+# REGISTER. The old ambient ask said "a low room tone with air movement" - a
+# spectrum instruction - and the engine made a 76.9 Hz drone with 0.0020 of the
+# energy above the low band (the kind law's floor is 74.0 Hz / 0.0001, so it
+# squeaked past by 2.9 Hz). Naming sources ("moving air through a dungeon,
+# water drips, a faint torch crackle") at the same seed class measured 269.4 Hz
+# with air 0.0211: 10x the air, 3.5x the centroid. A register word ("low",
+# "deep", "dark" as a NOUN of tone) is a drone instruction; a source list is free.
 $prompts = [ordered]@{
     combat  = "a heavy sword hit on a monster body: a dampened metal clang mixed with a soft thwack, one short one-shot, no long tail"
     step    = "a single heavy boot step on stone flags: a short scuff with grit and a small low thump, one-shot"
@@ -69,7 +77,7 @@ $prompts = [ordered]@{
     spell   = "a magic missile cast: a short bright rising whoosh with an electric sparkle, one-shot"
     die     = "an armoured body falling dead: mail and plate clinks with a heavy dull thump, one-shot"
     shout   = "a monster roar: a guttural growl rising into a shout, one short one-shot"
-    ambient = "a stone dungeon ambience: a low room tone with air movement and occasional distant water drips, continuous, no music"
+    ambient = "a stone corridor ambience: moving air through a dungeon, occasional water drips, a faint torch crackle, continuous bed, no music"
 }
 $seconds = @{ ambient = 12.0; rustle = 3.0; spell = 2.0 }
 

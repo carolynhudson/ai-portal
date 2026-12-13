@@ -367,11 +367,16 @@ def _row_from_args(a):
     if not 0.2 <= secs <= 120.0:
         raise ValueError("seconds %s outside 0.2..120" % secs)
     lad = spec["defaults"].get("lufs_by_kind") or {}
+    laws = gm_set.freeform_laws(spec, kind)
+    cmin = float(a["centroid_min_hz"]) if a.get("centroid_min_hz") is not None \
+        else laws.get("centroid_min_hz")
     row = {"id": str(a.get("name") or ("gen_" + kind)),
            "kind": kind,
            "title": str(a.get("title") or a.get("prompt") or "")[:120],
            "prompt": str(a.get("prompt") or "").strip(),
-           "negative": str(a.get("negative") or spec.get("negative_default") or ""),
+           "negative": gm_set.merge_negative(
+               str(a.get("negative") or spec.get("negative_default") or ""),
+               laws.get("negative_extra")),
            "spine": spec.get("style_spine"),
            "seconds": secs,
            "lufs": float(a["lufs"]) if a.get("lufs") is not None
@@ -384,6 +389,27 @@ def _row_from_args(a):
            "layers": list(a.get("layers") or []),
            "note": "audio_generate (the door's free-form lane): a row synthesized "
                    "from the ask so the set's gates apply verbatim."}
+    # P0.7: a free-form ask used to inherit NO colour law (every one of them lives on
+    # a row), which is how a 12 s ambient at centroid 65.5 Hz with zero air - a
+    # sub-bass drone - passed as material. The kind's floors come from the ACCEPTED
+    # corpus; an ask may raise them, never drop below them silently.
+    applied = []
+    if cmin is not None:
+        row["centroid_min_hz"] = cmin
+        applied.append("centroid floor %s Hz" % cmin)
+    bmin = dict(laws.get("band_frac_min") or {})
+    for band, lim in (a.get("band_frac_min") or {}).items():
+        bmin[str(band)] = float(lim)
+    if bmin:
+        row["band_frac_min"] = bmin
+        applied.append("band floors " + ", ".join("%s >= %s" % (b, bmin[b])
+                                                  for b in sorted(bmin)))
+    if applied:
+        row["note"] += (" kind colour law from the accepted corpus: " + "; ".join(applied)
+                        + "; the negative tail comes from the kind's law too")
+    else:
+        row["note"] += (" NO kind colour law for kind %r (fewer than 2 accepted rows "
+                        "of that kind): the universal gates only" % kind)
     if a.get("loop_period_s"):
         row["loop_period_s"] = float(a["loop_period_s"])
     if a.get("events"):
@@ -434,6 +460,13 @@ def tool_caps(a):
             "lufs_tolerance_db": d.get("lufs_tolerance_db"),
             "rooms": sorted(kit.ROOMS), "styles": sorted(kit.STYLES),
             "ops": sorted(kit.OPS), "kinds": list(gm_set.GAME_KINDS),
+            # P0.7: the colour law a FREE-FORM ask inherits, per kind (the accepted
+            # corpus x 0.6; {} where fewer than 2 accepted rows of that kind exist).
+            # The next model reads this BEFORE generating, so it knows a 12 s ambient
+            # ask is refused as a drone at centroid < 74 Hz.
+            "freeform_laws_by_kind": dict((k, gm_set.freeform_laws(spec, k))
+                                          for k in gm_set.GAME_KINDS),
+            "freeform_law_note": d.get("freeform_centroid_law_note"),
             "engines": dict((k, {kk: v.get(kk) for kk in
                                  ("ckpt", "steps", "cfg", "sampler", "scheduler",
                                   "max_render_s", "label")})
@@ -451,6 +484,19 @@ def tool_caps(a):
                                  % (d["layer_ref_lufs"], d["layer_ref_max_gain_db"]),
                 "distance_law": "the prompt owns the source, the DSP owns the "
                                 "distance (distance_m + kit.air_absorb, ISO 9613-1)",
+                # P0.7 (measured 2026-12-13, temp/prompt_law2.py + temp/arm_b.py): the
+                # free-form lesson the next model needs most, so the door SHIPS it.
+                "prompt_law": "name the SOURCES, not the REGISTER. 'a low room tone "
+                              "with air movement' rendered a 76.9 Hz drone with 0.0020 "
+                              "of the energy above the low band (the ambient kind law "
+                              "is 74.0 Hz / 0.0001, so it passed by 2.9 Hz); naming the "
+                              "sources ('moving air through a dungeon, water drips, a "
+                              "torch crackle') rendered 269.4 Hz with 0.0211, and the "
+                              "same ask on arm B (medium) 2344.7 Hz with 0.8760. A "
+                              "register noun ('low room tone', 'deep drone') is a "
+                              "drone instruction; a source list is free. Air (the "
+                              "energy above the low band) is the lever the register "
+                              "word steals: arm A 0.0119 body, arm B 0.8760 wind",
                 "room_law": "a transient can afford a long room, a sustained bed "
                             "cannot; room is a colour law (cpp +0.245, +3.77 LUFS at "
                             "wet 0.30 room_small)",
@@ -748,6 +794,11 @@ def _generate(a, row=None, spec=None, arm="A"):
             "render_s", "cropped", "loops", "layered")
     res = dict((k, rec[k]) for k in keep if k in rec)
     res["out"] = rec.get("out")
+    # THE ANSWER NAMES ITS ENGINE (P0.7, measured 2026-12-13): a measurement that
+    # cannot be attributed to a checkpoint is not a measurement. `ckpt` is the one
+    # this render actually used, after any `ckpt`/`steps`/`cfg` override in the ask.
+    res["arm"] = arm
+    res["ckpt"] = str(spec["arms"][arm].get("ckpt") or "")
     if isinstance(res.get("measured"), dict):
         m = res["measured"]
         res["measured"] = dict((k, m[k]) for k in
@@ -758,7 +809,7 @@ def _generate(a, row=None, spec=None, arm="A"):
     if isinstance(res.get("style"), dict):
         s = res["style"]
         res["style"] = dict((k, s[k]) for k in ("layers", "level", "loop", "loudness",
-                                                "events") if k in s)
+                                                "events", "true_peak_guard") if k in s)
     res["strict"] = strict
     res["shippable"] = (rec.get("verdict") == "PASS") if strict else (out is not None)
     res["n_gates"] = len(rec.get("gates") or [])
@@ -772,7 +823,13 @@ def _generate(a, row=None, spec=None, arm="A"):
 
 def tool_generate(a):
     """Free-form: one ask, one gated file. `layers` runs the multi-take recipe lane."""
-    return _generate(a)
+    # P0.7 (2026-12-13): THE ASK'S ARM IS AN ASK. The schema advertises `arm?` on
+    # audio_generate, and this line used to call `_generate(a)` with its default
+    # arm="A", so every free-form `arm: "B"` rendered on the small-sfx checkpoint
+    # while the answer still read `arm: "A"` - a measurement you cannot attribute.
+    # `_generate` validates the name and raises for an unknown arm, so a bad ask is
+    # now refused by name instead of quietly rendered.
+    return _generate(a, arm=a.get("arm"))
 
 
 def tool_render_row(a):
@@ -934,17 +991,21 @@ TOOLS = {
                    "fn": tool_loop},
     "audio_generate": {"description": "Generate game SFX on the GPU through the full "
                        "chain, gated, in ONE call. args: {prompt, kind, seconds?, loop?, "
-                       "room?, distance_m?, lufs?, audible_min_db?, layers?:[{name,prompt,"
-                       "gain_db,offset_s,pan,trim_s,ops,take_ref_lufs,min_rise_db}], "
-                       "events?, seed?, arm?, steps?, cfg?, sampler?, ckpt?, strict?, "
-                       "keep_engine?}. The file comes back with its gate list and verdict; "
-                       "a take that needs more than the gain cap is REFUSED by name.",
+                       "room?, distance_m?, lufs?, audible_min_db?, centroid_min_hz?, "
+                       "layers?:[{name,prompt,gain_db,offset_s,pan,trim_s,ops,take_ref_lufs,"
+                       "min_rise_db}], events?, seed?, arm?, steps?, cfg?, sampler?, ckpt?, "
+                       "strict?, keep_engine?}. The file comes back with its gate list and "
+                       "verdict; a take that needs more than the gain cap is REFUSED by "
+                       "name. A free-form ask INHERITS the kind's colour law (audio_caps "
+                       "freeform_laws_by_kind): the centroid floor that separates a bed "
+                       "from a sub-bass drone. Pass centroid_min_hz to raise it.",
                        "schema": {"type": "object", "properties": {
                            "prompt": {"type": "string"},
                            "kind": {"type": "string", "enum": list(gm_set.GAME_KINDS)},
                            "seconds": {"type": "number"}, "loop": {"type": "boolean"},
                            "room": {"type": "string", "enum": sorted(kit.ROOMS)},
                            "distance_m": {"type": "number"}, "lufs": {"type": "number"},
+                           "centroid_min_hz": {"type": "number"},
                            "audible_min_db": {"type": "number"},
                            "layers": {"type": "array", "items": {"type": "object"}},
                            "events": {"type": "array", "items": {"type": "object"}},

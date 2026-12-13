@@ -27,7 +27,7 @@
    "ckpt": "stable_audio_3_medium.safetensors",
    "label": "medium euler/normal/20/cfg4",
    "max_render_s": 12.0,
-   "note": "8795 MiB on disk, loads and runs on this 11 GiB card (measured: the probe renders ran and freed to 10062 MiB), 8.1-17.5 s per render. max_render_s 12 keeps the loop beds off the card's edge; the effective length is recorded per take, and the loop length gate's floor (loop_len_min_frac 0.45) still clears it.",
+   "note": "8795 MiB on disk, loads and runs on this 11 GiB card (measured: the probe renders ran and freed to 10062 MiB), 8.1-17.5 s per render. max_render_s 12 keeps the loop beds off the card's edge; the effective length is recorded per take, and the loop length gate's floor (loop_len_min_frac 0.45) still clears it. Measured 2026-12-13, the first honest B render (the door used to DROP the arm argument of a free-form ask, so every B ask ran on A and answered A): the same 12 s stone-corridor bed ask gives arm A centroid 143.4 Hz with 0.0119 of the energy above the low band, arm B centroid 2344.7 Hz with 0.8760. B is a BRIGHTER INSTRUMENT, not a better one - 0.876 air reads as broadband hiss on a stone corridor and as wind on a forest bed, so ask B for air and ask A for body. B's take also measured a HARD click row (worst sample step x403 the median, z 303.8), so a B render goes through the repair lane (kit.declick) before shipping; the door said FAIL and did not call it shippable, which is the law working. The 2 s shield-thunk probe (seed 4243) measures the same story on the loudness ladder: -17.83 LUFS against the -15.0 rung, so mix_level's no-silent-shortfall gate fires as well. B is a measured arm, not a shipped one: the 35 accepted rows and the 16-row set are all arm A.",
    "sampler": "euler",
    "scheduler": "normal",
    "steps": 20
@@ -55,6 +55,35 @@
   "peak_min_dbfs": -40.0,
   "centroid_min_hz": 60.0,
   "centroid_max_hz": 9000.0,
+  "freeform_laws_by_kind": {
+    "ambient": {
+      "centroid_min_hz": 74.0,
+      "band_frac_min": {
+        "mid": 0.0001
+      }
+    },
+    "combat": {
+      "centroid_min_hz": 88.8
+    },
+    "die": {
+      "centroid_min_hz": 90.8
+    },
+    "rustle": {
+      "centroid_min_hz": 106.3
+    },
+    "spell": {
+      "centroid_min_hz": 75.4
+    },
+    "step": {
+      "centroid_min_hz": 70.4
+    }
+  },
+  "freeform_law_note": "P0.7 (2026-12-12). The door's free-form lane synthesizes a row from the ask and applies the set's gates verbatim - but every COLOUR law lives on a ROW, so a free-form ask carried NO colour law. Measured: a 12 s ambient ask rendered centroid 65.5 Hz with mid+upper+high = 0.0000 (a sub-bass drone: no air movement, no drips) and passed, because the only floor in reach was the global 60.0 Hz, a not-silence guard. The laws are the ACCEPTED corpus (accepted_corpus.json, written by characterize.py): per kind, the minimum centroid of the accepted rows times 0.6, the margin the sword row's own law already documents. A kind gets a law only where n >= 2 accepted rows exist AND the derived floor is tighter than the global guard, so loot (n=1, loot_chest 1457.8) and stairs (n=1, stairs_stone 144.0) get NONE - one row's number as a law for every future ask is the run-#1 mistake (23 band floors plus 42 centroid windows that the owner's own accepted files did not meet, 62 of 96 candidates failed) - and shout's accepted minimum is 84.7 Hz (troll_idle, a vocal bed), 0.6x = 50.8, LOOSER than the global 60, so it is not overridden. SECOND FINDING, THE ONE THAT MATTERS: the 74 Hz centroid floor was NOT enough. The re-render moved the drone from 65.5 to 93.4 Hz and it PASSED - still mid+upper+high = 0.0000, i.e. no energy above 500 Hz at all, so it cannot be 'air movement' and cannot carry a drip. The accepted beds: mid 0.0002 (amb_cave, the tightest accepted), 0.0096 (amb_forest), 0.0119 (amb_dungeon), 0.2460 (amb_tavern); x0.5 = 0.0001 refuses a bed with literally nothing above 500 Hz and passes every accepted bed. A law a bad render walks through is not a law: the centroid floor buys the tilt, the band floor buys the AIR.",
+  "freeform_negative_by_kind": {
+    "ambient": "drone, rumble, sub bass tone, sustained tone, thunder, wind gust, music, melody",
+    "rustle": "rumble, drone, thunder, sub bass tone, music, melody"
+  },
+  "freeform_negative_note": "The prompt law for the two kinds the engine answers with a low drone. The ear verdicts ask an ambient bed for air movement and small sources (light wind in branches, an occasional bird at random intervals, indiscernible talking with room systems), and a free-form ask for 'a low room tone' buys a 65 Hz sub-bass drone. The prompt owns the SOURCE (memory 396: a bed prompt that asks for 'far away' renders silence), so the negative list is where the drone gets refused, not a lowpass.",
   "onset_min": 1,
   "attack_max_ms": 250.0,
   "attack_dyn_db": 30.0,
@@ -238,7 +267,7 @@
     {
      "name": "clang",
      "prompt": "a short dampened steel clang, a sword blade's flat striking a target, brief metallic bite with no long ring, single hit, close, dry",
-     "note": "the sharp part, +3 dB so the bite sits over the thwack (rise ~4.0 dB) shelf_high +12 dB at 4000 Hz: the measured price of the 'sharp' ask (probe15 on run #1's raw take: this is how brightness is bought - a shelf on the take that carries it, never a mix-level floor).",
+     "note": "the sharp part, +3 dB so the bite sits over the thwack (rise ~4.0 dB) shelf_high +9 dB at 4000 Hz: the measured price of the 'sharp' ask (probe15 on run #1's raw take: this is how brightness is bought - a shelf on the take that carries it, never a mix-level floor). P0.7 (2026-12-12, seed 21003, 0 GPU replay): at +12 dB that seed measured centroid 655 Hz against the row's own 619.6 ceiling, and the sweep is NOT monotone - +12 gives 655, +9 gives 600 (PASS), +7.5 gives 681 (WORSE), +6 gives 603, +4 gives 584 - a take EQ moves the peak, which moves the ladder's makeup gain, which moves everything the gate reads. +9 dB is the trim: the centroid lands in the window and the sharpness is kept (upper 0.02450 against the 0.0042 floor, where +12 dB had 0.02500), the peak is back on the -0.90 ceiling, kit.compare new_defects []. Seeds 21002 and 21003 replay PASS on the shipped chain.",
      "onset": true,
      "trim_s": 0.14,
      "offset_s": 0.0,
@@ -250,7 +279,7 @@
        "op": "shelf_high",
        "params": {
         "fc": 4000.0,
-        "gain_db": 12.0
+        "gain_db": 9.0
        }
       }
      ]
@@ -265,7 +294,18 @@
      "offset_s": 0.03,
      "gain_db": 0.0,
      "seconds": 1.2,
-     "render_s": 2.4
+     "render_s": 2.4,
+     "ops": [
+      {
+       "op": "eq_peak",
+       "params": {
+        "fc": 320.0,
+        "gain_db": 2.5,
+        "q": 0.6
+       },
+       "note": "P0.7 (2026-12-12, seed 21002, 0 GPU replay over the raw takes on disk): the row failed its OWN body floor at lowmid 0.0158 vs 0.0181. The ear spec is 'a dampened clang MIXED WITH A THWACK', so the answer is more thwack, not a lower floor. +2.5 dB at 320 Hz wide (q 0.6) lands lowmid 0.0192, centroid 438.5 (window 38.7-619.6), LUFS -15.30, peak -0.90, and kit.compare against the unpatched replay: new_defects [], fixed [], lufs delta -0.04. THE Q IS THE FINDING: the same 2.5 dB at q 0.9 cleared the floor (0.0183) but shipped a HARD true_peak_over at -0.39 dBFS, and 3.5 dB at q 0.9 did the same (-0.37) - a resonant lift on a transient overshoots BETWEEN samples, after the ladder has pinned the sample peak at the -0.9 ceiling. A broad low-Q lift buys the body with no overshoot."
+      }
+     ]
     }
    ]
   },

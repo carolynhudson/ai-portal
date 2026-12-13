@@ -437,6 +437,65 @@ def gates_level():
          "0.0 +/- 0.5 (outside)", near(quiet, 0.0, 0.5))
 
 
+# ------------------------------------------------------------------ true-peak ceiling
+def gates_true_peak():
+    """P0.7 (2026-12-12): the ceiling the set PROMISES is the TRUE peak (the number
+    `defects` judges as `true_peak_over`, HARD), and every level op in the kit settles
+    the SAMPLE peak. Reproduce the real case, then gate the guard on it."""
+    src = kit.apply_op("eq_peak", tone(0.6, 220.0, 7, 1.0, 0.35),
+                       SR, {"fc": 320.0, "gain_db": 6.0, "q": 0.9})
+    src = kit.apply_op("normalize_peak", src, SR, {"target_dbfs": -0.9})
+    tp_in, pk_in = kit.true_peak_dbfs(src, SR), kit.peak_dbfs(src)
+    gate("the gap is real: sample peak at the ceiling, true peak over it",
+         "peak %s dBFS, true peak %s dBFS" % (f(pk_in, 2), f(tp_in, 2)),
+         "sample at -0.9 +/- 0.05 while true peak > -0.9",
+         near(pk_in, -0.9, 0.05) and tp_in > -0.9)
+    rep = {}
+    out = kit.apply_op("true_peak_limit", src, SR, {"ceiling_dbfs": -0.9}, report_out=rep)
+    tp_out = kit.true_peak_dbfs(out, SR)
+    gate("true_peak_limit: lands the true peak under the ceiling",
+         f(tp_out, 2) + " dBFS", "<= -0.90 dBFS", tp_out <= -0.9)
+    gate("true_peak_limit: the sample peak is under it too",
+         f(kit.peak_dbfs(out), 2) + " dBFS", "<= -0.90 dBFS", kit.peak_dbfs(out) <= -0.9)
+    gain_db = float(rep.get("gain_db", 0.0))
+    gate("true_peak_limit: pure gain, so the file is the same signal scaled",
+         "gain %s dB, rounds %s" % (f(gain_db, 2), rep.get("rounds")),
+         "negative gain, exact scale (max residual < 1e-4)",
+         gain_db < 0.0 and float(np.max(np.abs(out - src * (10.0 ** (gain_db / 20.0)))))
+         < 1e-4)
+    cost = kit.lufs(src, SR) - kit.lufs(out, SR)
+    gate("true_peak_limit: the loudness it costs is reported",
+         "measured %s dB, report says %s dB" % (sg(cost), f(rep.get("lufs_cost_db"), 2)),
+         "within 0.15 dB of the report", abs(cost - float(rep.get("lufs_cost_db", 0.0)))
+         <= 0.15)
+    gate("true_peak_limit: no new defect rows from the guard",
+         "before %s hard, after %s hard" % (len([d for d in kit.analyze(src, SR, "b")
+                                                 ["defects"] if d["severity"] == "hard"]),
+                                            len([d for d in kit.analyze(out, SR, "a")
+                                                 ["defects"] if d["severity"] == "hard"])),
+         "after <= before", len([d for d in kit.analyze(out, SR, "a")["defects"]
+                                 if d["severity"] == "hard"])
+         <= len([d for d in kit.analyze(src, SR, "b")["defects"]
+                 if d["severity"] == "hard"]))
+    clean = kit.apply_op("normalize_peak", tone(0.5, 200.0, 6, 1.0, 0.25),
+                         SR, {"target_dbfs": -6.0})
+    rep2 = {}
+    out2 = kit.apply_op("true_peak_limit", clean, SR, {"ceiling_dbfs": -0.9},
+                        report_out=rep2)
+    gate("true_peak_limit: a file under the ceiling is returned untouched",
+         "gain %s dB, identical %s" % (f(rep2.get("gain_db", 99.0), 2),
+                                       bool(np.array_equal(out2, clean))),
+         "0.0 dB and byte-identical",
+         abs(float(rep2.get("gain_db", 99.0))) < 1e-6 and bool(np.array_equal(out2, clean)))
+    refused = ""
+    try:
+        kit.apply_op("true_peak_limit", clean, SR, {"ceiling_dbfs": 3.0})
+    except Exception as exc:                                   # noqa: BLE001
+        refused = "%s: %s" % (type(exc).__name__, exc)
+    gate("true_peak_limit: a ceiling above 0 dBFS is REFUSED", refused[:70],
+         "ValueError naming the ceiling", "ValueError" in refused and "ceiling" in refused)
+
+
 # ------------------------------------------------------------------ time / pitch
 def gates_time_pitch():
     src = tone(0.75, 220.0, 7, 1.0, 0.4)
@@ -4244,6 +4303,7 @@ def main():
     gates_probes()
     gates_contract(tmp)
     gates_level()
+    gates_true_peak()
     gates_time_pitch()
     gates_spectrum()
     gates_space()

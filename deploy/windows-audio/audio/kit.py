@@ -870,6 +870,55 @@ def normalize_lufs(x, sr, target=-16.0):
     return gain(y, -1.0 - pk) if pk > -1.0 else y
 
 
+def true_peak_limit(x, sr, ceiling_dbfs=-0.9, over=4, max_rounds=6, margin_db=0.05):
+    """THE CEILING AS PROMISED: pure gain, applied until the TRUE peak (oversampled
+    by `over`, the same measure the gate judges) sits at or under `ceiling_dbfs`.
+
+    WHY THIS EXISTS (measured 2026-12-12, the P0.7 render round): `mix_level` settles
+    the pair unconditionally by pulling the SAMPLE peak to the ceiling, and
+    `normalize_lufs` does the same at -1 dBFS - while `defects` judges the TRUE peak
+    (`true_peak_over`, HARD). The two numbers are not the same signal: a take EQ of
+    +2.5 dB at 320 Hz (a body lift on a sword row) left the sample peak at exactly the
+    -0.90 ceiling with the true peak at -0.39 dBFS, and the same trim at a different
+    seed gave -0.10. Every row that lands on the ceiling is therefore a coin toss
+    against a HARD defect, and the coin is the intersample ripple of whatever EQ the
+    row happens to carry. Attenuation is pure gain - scale-invariant, no new
+    discontinuity, no detail spent - so the guard costs loudness (reported, and the
+    ladder's rung has 1.5 dB of tolerance) and buys the promise.
+
+    Grows the file's headroom, never the other way: a file already under the ceiling
+    is returned untouched with `gain_db` 0.0. `report.hit_cap` is True when
+    `max_rounds` could not reach the ceiling, so the answer is honest about the
+    residual.
+    """
+    y = np.asarray(x, "float32")
+    ceil = float(ceiling_dbfs)
+    if not -12.0 <= ceil <= 0.0:
+        raise ValueError("ceiling_dbfs %s is outside -12..0 dBFS" % ceiling_dbfs)
+    before = float(true_peak_dbfs(y, sr, over=over))
+    rep = {"ceiling_dbfs": round(ceil, 3), "over": int(over),
+           "true_peak_before_dbfs": round(before, 3), "true_peak_dbfs": round(before, 3),
+           "gain_db": 0.0, "rounds": 0, "hit_cap": False}
+    if before <= ceil:
+        return y, rep
+    total, rounds = 0.0, 0
+    tp = before
+    for _ in range(max(1, int(max_rounds))):
+        rounds += 1
+        want = ceil - tp - float(margin_db)
+        y = gain(y, want)
+        total += want
+        tp = float(true_peak_dbfs(y, sr, over=over))
+        if tp <= ceil:
+            break
+        if abs(want) < 0.01:                                  # the ripple stopped moving
+            break
+    rep.update({"true_peak_dbfs": round(tp, 3), "gain_db": round(total, 3),
+                "rounds": rounds, "hit_cap": bool(tp > ceil),
+                "lufs_cost_db": round(max(0.0, -total), 3)})
+    return y, rep
+
+
 def _norm_ceiling(x, sr, target=-18.0, ceiling_dbfs=-1.0):
     """Loudness to `target`, then the peak to `ceiling_dbfs` (never up). The
     generalization of normalize_lufs, whose -1 dBFS limit is hardcoded: the
@@ -4489,6 +4538,8 @@ OPS = {
     "mix_level": (lambda x, sr, **kw: mix_level(x, sr, **kw)[0],
                   "target,ceiling_dbfs,max_rounds,ratio_max,knee_db,attack_ms,"
                   "release_ms,tol_db,max_gain_step_db,repair,declip_level"),
+    "true_peak_limit": (lambda x, sr, **kw: true_peak_limit(x, sr, **kw)[0],
+                        "ceiling_dbfs,over,max_rounds,margin_db"),
     "fade": (fade, "in_s,out_s,shape"),
     "reverse": (reverse, ""),
     "trim": (trim, "start,end,fade_s"),
@@ -4564,6 +4615,7 @@ OPS = {
 REPORT_OPS = {
     "loudness_match": loudness_match,
     "mix_level": mix_level,
+    "true_peak_limit": true_peak_limit,
     "level_flatten": level_flatten,
     "declick": declick,
     "declip": declip,

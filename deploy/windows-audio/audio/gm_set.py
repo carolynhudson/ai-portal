@@ -75,6 +75,55 @@ GAME_KINDS = ("step", "rustle", "combat", "spell", "loot", "die", "shout",
               "stairs", "ambient")
 
 
+# ---------------------------------------------------------------- free-form law
+def freeform_laws(spec, kind):
+    """The colour laws a FREE-FORM ask inherits, by kind.
+
+    Every colour law in this set lives on a ROW (band_frac_max, flatness_min, the
+    centroid window), and the door's `audio_generate` synthesizes a row from the ask,
+    so a free-form ask had NO colour law at all: measured 2026-12-12, a 12 s ambient
+    ask rendered centroid 65.5 Hz with mid+upper+high = 0.0000 - a sub-bass drone, no
+    air, no drips - and the only floor in reach was the global 60.0 Hz, a not-silence
+    guard. It passed.
+
+    The floors are read from the spec (`freeform_laws_by_kind`): a centroid floor and
+    optional `band_frac_min` band floors, each from the ACCEPTED corpus - per kind,
+    the minimum of the accepted rows times 0.6 (centroid) / 0.5 (band). A kind with
+    fewer than 2 accepted rows gets NO law; a law derived from one row is the run-#1
+    mistake (23 band floors plus 42 centroid windows that the owner's own accepted
+    files did not meet). Returns {} for an uncovered kind, so the caller can say WHY
+    the render has no colour law.
+
+    `negative_extra` is the prompt law: the engine answers a low room-tone ask with a
+    drone, and the prompt owns the SOURCE, so the drone is refused in the negative
+    list, not with a lowpass.
+    """
+    d = spec.get("defaults") or {}
+    law = (d.get("freeform_laws_by_kind") or {}).get(kind) or {}
+    laws = {}
+    if isinstance(law.get("centroid_min_hz"), (int, float)):
+        laws["centroid_min_hz"] = float(law["centroid_min_hz"])
+    if isinstance(law.get("band_frac_min"), dict) and law["band_frac_min"]:
+        laws["band_frac_min"] = dict((str(b), float(v))
+                                     for b, v in law["band_frac_min"].items())
+    tail = (d.get("freeform_negative_by_kind") or {}).get(kind)
+    if tail:
+        laws["negative_extra"] = str(tail)
+    return laws
+
+
+def merge_negative(base, extra):
+    """Append the kind's negative tail to the ask's, deduped, order kept."""
+    seen, out = set(), []
+    for piece in [p.strip() for p in str(base or "").split(",") if p.strip()] + \
+                 [p.strip() for p in str(extra or "").split(",") if p.strip()]:
+        key = piece.lower()
+        if key not in seen:
+            seen.add(key)
+            out.append(piece)
+    return ", ".join(out)
+
+
 # --------------------------------------------------------------- engine client
 def api(path, data=None, timeout=60):
     req = urllib.request.Request(
@@ -787,6 +836,17 @@ def style(row, spec, x, sr, target_s=None, sr_out=48000, layers=None, events=Non
         max_gain_step_db=float(d.get("max_gain_step_db", 12.0)),
         tol_db=float(d.get("match_tol_db", 0.35)),
         repair=bool(d.get("mix_repair", True)))
+    # P0.7 (2026-12-12): THE CEILING IS A PROMISE ABOUT THE TRUE PEAK - that is the
+    # number `defects` judges (`true_peak_over`, HARD) - and the ladder settles the
+    # SAMPLE peak. Measured on sword_hit_monster: the row landed at exactly -0.90 dBFS
+    # sample with the true peak at -0.39 (seed 21002 at one EQ dose) and -0.10 (the
+    # same row, another seed), so every row that touches the ceiling was a coin toss
+    # against a HARD defect, the coin being the intersample ripple of its own EQ. One
+    # honest attenuation at the end of the pipeline, pure gain, no detail spent; the
+    # loudness it costs is reported and the rung has 1.5 dB of tolerance.
+    if bool(d.get("true_peak_guard", True)):
+        x, rep["true_peak_guard"] = kit.true_peak_limit(
+            x, sr, ceiling_dbfs=ceiling, over=int(d.get("true_peak_over", 4)))
     return x, target, sr, rep
 
 

@@ -1,16 +1,22 @@
 # AUDIO FORGE - the sound factory on RainbowBlock (plan + contract)
 
-Status: **P0.1, P0.2, P0.3, P0.3b, P0.3c, P0.4 (all lanes), P0.5, P0.6 PASSED**
-(fetch, render budget, DSP kit: **499 measured gates, 0 failed, ~36 s**; the
-35-row Guild Master set: 35/35 rows pass the gate law, per-kind loudness spread
-0.00-0.34 dB, all four ambience loops CLEAN; the door: 34 MCP probes, 0 FAIL on
-:8097; the editing lane: 14 probes, 0 FAIL at 0 GPU seconds). Owner picks
+Status: **P0.1, P0.2, P0.3, P0.3b, P0.3c, P0.4 (all lanes), P0.5, P0.6, P0.7
+PASSED** (fetch, render budget, DSP kit: **507 measured gates, 0 failed, ~40
+s**; the 35-row Guild Master set: 35/35 rows pass the gate law, per-kind
+loudness spread 0.00-0.34 dB, all four ambience loops CLEAN; the door: 48 MCP
+probes at 0 GPU and 55 with `--gpu`, 0 FAIL on :8097; the editing lane: 14
+probes, 0 FAIL at 0 GPU seconds). Owner picks
 recorded 2026-12-01; nothing is claimed until its phase's gate prints measured
 values. This file is the lane map; the image forge's lane map lives in
 `C:\forge\llama\BUILD.md`, same discipline.
-Next: the render round on the 51 replay findings (plus the smoke's `rustle` and
-`ambient` findings), P2 (the portal's own MCP row for the door) and P3 (meshd
-audio cards). The owner's two elevation steps are **done 2026-12-11** (task
+Next: the voice lane (P1, the audition gate), the per-row decisions on the 8
+seed-0 colour failures of the P0.7 set run (0-GPU replay first), an arm B dose
+that survives the ladder (its renders land 2.83 dB under the rung and want a
+declick), P2 (the portal's own MCP row for the door) and P3 (meshd
+audio cards). The owner's one outstanding elevation step is `.\retire_prose.ps1`
+from an elevated shell - the prose lane is stopped NOW (VRAM 10090 -> 2351 MiB)
+but its task is still Enabled, so it returns at next logon (P0.7). The 2026-12-11
+steps are **done** (task
 `ai-forge-audio-mcp` registered, 8097 gated to `192.168.1.228`), and the kit is
 merged into the portal repo as `deploy/windows-audio` (branch
 `audio-forge-kit`, not pushed - see P4 below).
@@ -94,7 +100,7 @@ the P1 phase.
 ## The DSP kit (`kit\audio\kit.py`) - **P0.3, P0.3b, P0.3c, P0.3d PASSED: 413 measured gates, 0 failed, 29.9 s**
 
 One module, pure numpy/scipy/soundfile: no torch, no ffmpeg, no GPU, so it runs
-door-side for free. `OPS` (50 ops, 39 of them `SR_OPS` signature `(x, sr, ...)`)
+door-side for free. `OPS` (51 ops, 40 of them `SR_OPS` signature `(x, sr, ...)`)
 + `GEN_OPS` (6 procedural foley generators: thump, whoosh, noise sweep, sparkle,
 rain, fire, footsteps, ...), `MULTI_OPS` (mix/duck), `QUERIES` (17 - the metric
 suite the door returns), `STYLES` (18 named chains), `ROOMS` (7 physics rooms,
@@ -594,7 +600,7 @@ building the loop that lets the next model iterate on laws without the GPU.
   rail, repair-before-gain, the loop period) rather than gate artifacts.
 * **`audio\characterize.py` writes the two files the next model reads first.**
   `accepted_corpus.json`: 35 accepted owner files x 16 measures (the colour
-  reference above). `ops_character.json`: all **50 ops x 4 signal classes
+  reference above). `ops_character.json`: all **51 ops x 4 signal classes
   (transient/bed/tone/voice), dry/wet/delta, 0 errors** - the doses the rows
   reach for (`muffle` 6 m costs -14.07 LUFS and -82 Hz of centroid; `air_absorb`
   8 m -18.07 LUFS; `apply_room room_small` +3.77 LUFS and +0.245 cpp;
@@ -674,7 +680,7 @@ auth (the firewall scopes the port), the gate list travelling with every file.
   `kit.py`) is what the corpus was written from, what the door answers with and
   what the colour laws are cut on; the delegation is gated, and re-running
   `characterize.py corpus` reproduces the committed corpus with 0 value diffs.
-* **The door is tested as a service**: `audio\verify_door.py` (34 probes over
+* **The door is tested as a service**: `audio\verify_door.py` (48 probes over
   MCP, the refusals included, exit = FAIL count) and `verify_audio.ps1`
   (`-Full` = the gate suite + the door probes, `-Gpu` = one render). The
   launcher/restart/autostart/firewall companions are the forge's four, twin for
@@ -743,9 +749,15 @@ auth (the firewall scopes the port), the gate list travelling with every file.
   one render each, ~1 min of GPU, ladder read from the door so the script carries
   no law of its own. Measured 2026-12-10: 9/9 in 28 s, exit 0; on seed 90212 the
   free-form `rustle` ask rendered a low rumble (84.3 % of the energy in the low
-  band, `low_band_dominance` limit 66.46) and the 12 s free-form `ambient` ask
-  drew a `noisy_transition`/`hum` soft row - both printed as material with the
-  file path, which is exactly the render round's input.
+  band) and the 12 s free-form `ambient` ask drew a `noisy_transition`/`hum`
+  soft row - both printed as material with the file path, which is exactly the
+  render round's input. **This sentence used to cite `low_band_dominance` limit
+  66.46 as the law that flagged it; that number is in NO code** (checked
+  2026-12-13 against `kit.py`, `gm_set.py` and both specs). The kit's floors are
+  PER BAND, and the accepted corpus refutes a 66 % low-band ceiling: the accepted
+  `rustle` rows measure sub+low **0.8223-0.8959**, i.e. the flagged render (0.68)
+  had LESS low band than the material the owner kept. The law that fires on a bed
+  with no air is the per-kind floor of P0.7 below, and it is in the spec.
 * **Two PS 5.1 traps, measured** (the kit's rule 1-4 list grows): `Invoke-WebRequest`
   on a WAV **needs** `-UseBasicParsing` (the IE engine's HTML parse of a WAV
   response dies with "Object reference not set to an instance of an object"), and
@@ -816,6 +828,118 @@ auth (the firewall scopes the port), the gate list travelling with every file.
   refusal, the heal in both modes), the door probes 31 -> **34** (three ride
   `op_reports`), and `verify_audio.ps1 -Full` asks the door for a length edit and
   asserts the report arrives.
+
+### The free-form, ceiling and arm round (P0.7) - **507 gates, 0 failed; 48 door probes (55 with `--gpu`), 0 FAIL; 14 edit probes, 0 FAIL; the prose lane retired, ALL PROBES PASS**
+
+* **The GPU blocker was a lane nobody was using.** A `llama-server.exe` on :8081
+  (the router's own `Qwen3-30B-A3B-Instruct-2507-Q4_K_M`) held ~10 GiB of the
+  card, the scheduled task `ai-forge-llama-prose` sat Enabled/Ready and
+  resurrected it at every boot, and meshd's verdict was `busy` (free 1175 MiB
+  against its 3072 floor) - so the audio door, obeying the lease law, REFUSED
+  every render. `.\retire_prose.ps1` stopped it: VRAM used **10090 -> 2351 MiB**,
+  meshd verdict **busy -> safe** (free 8914 MiB), ~11.6 GB RAM back, :8081
+  closed, and `tools\meshd_probe.ps1` step 8 now **GRANTS** the lease it used to
+  have to accept a denial for (granted 128 MiB, free_vram 8704) - ALL PROBES
+  PASS. **Owner step outstanding:** the durable version needs an elevated shell
+  (`Disable-ScheduledTask` answers "Access is denied" un-elevated), so today the
+  retire is effective, not durable: the task is still Enabled and returns at
+  next logon.
+* **A free-form ask had no colour law, and passed on a drone** (measured
+  2026-12-12). Every colour law lives on a ROW, so a 12 s free-form `ambient`
+  ask rendered a sub-bass drone at centroid **65.5 Hz** with mid+upper+high
+  energy **0.0000** - and PASSED, because the only floor it met was the global
+  60 Hz not-silence guard. The fix is per-kind laws in `gm_ab.json`
+  `defaults.freeform_laws_by_kind`, derived from the ACCEPTED corpus (centroid =
+  accepted min x 0.6, band floor = accepted min x 0.5) and adopted only where
+  n >= 2 accepted rows exist AND the derived floor is TIGHTER than the global
+  guard: ambient 74.0 (+ mid >= 0.0001), combat 88.8, die 90.8, rustle 106.3,
+  spell 75.4, step 70.4. **No law** for loot (n=1), stairs (n=1) and shout
+  (0.6 x 84.7 = 50.8 is looser than the global 60, so a law would be
+  decoration) - and the row says so in its note, which is gated (an
+  uncovered kind that invents a law fails).
+* **A centroid floor alone is not a law.** The re-render of the same drone under
+  the 74.0 floor moved to **93.4 Hz and PASSED with air 0.0000** - a floor on the
+  CENTROID only moves the peak of the spectrum, it does not require any. The
+  `mid >= 0.0001` floor (the tightest accepted ambient bed, `amb_cave`, at
+  0.0002, halved) is what buys the AIR. Both floors ship, and the door's
+  negative tail (13 terms: drone, rumble, sub-bass...) is merged into the row
+  beside them.
+* **THE PROMPT LAW: name the SOURCES, not the REGISTER.** Measured on the 12 s
+  ambient bed, one seed each, every number measured FROM THE FILE by kit (the
+  door's `measured` carries no band keys):
+
+  | the ask | arm | centroid | air (mid+upper+high) |
+  |---|---|---|---|
+  | "a low room tone with air movement and distant water drips" | A | 76.9 Hz | 0.0020 |
+  | "moving air through a dungeon, water drips, a torch crackle" | A | 269.4 Hz | 0.0211 |
+  | the same source list | B | 2344.7 Hz | 0.8760 |
+
+  and on the 8 s bed at the door's own probe seeds (4251/4252): arm A 210.1 Hz /
+  0.0194, arm B 1033.3 Hz / 0.3888. A register noun ("low room tone", "deep
+  drone") IS a drone instruction: the engine reads it as a spectrum and delivers
+  a sub-bass bed that squeaks past the 74.0 floor by 2.9 Hz. A source list is
+  free. The law ships **in the door** (`audio_caps.laws.prompt_law`, gated by 4
+  probes that each read one measured number out of it, so a caps edit that drops
+  a measurement fails by name) and in the smoke's ambient prompt, because the
+  next model to knock on :8097 reads `audio_caps` first, not this file.
+* **THE CEILING IS A PROMISE ABOUT THE TRUE PEAK** (the 51st op,
+  `kit.true_peak_limit`). `mix_level` and `normalize_lufs` settle the SAMPLE
+  peak; `defects` judges the TRUE peak (`true_peak_over`, HARD). Measured on
+  `sword_hit_monster`: the row landed at exactly the -0.90 ceiling with the true
+  peak at **-0.10 dBFS** (seed 21002) and -0.60 (21003) - every row that touched
+  the ceiling was a coin toss against a HARD defect, the coin being the
+  intersample ripple of its own take EQ. `true_peak_limit` is pure gain (4x
+  oversample, the same measure the gate judges), applied at the tail of
+  `gm_set.style`, and it REPORTS its price: -0.104 -> -0.95 dBFS for **0.846 dB**
+  of loudness (21002), -0.597 -> -0.95 for 0.353 dB (21003). Over a 16-row set
+  run it fired on **5 of 16** renders, max cost 0.85 dB, and all 16 shipped with
+  **0 HARD rows**; the combat per-kind loudness spread is 0.94 dB, inside the
+  1.0 dB gate, so the rung's 1.5 dB tolerance paid for it. 7 gates
+  (`verify_dsp.py::gates_true_peak`), including "the gap is real" (sample peak
+  at the ceiling while the true peak is over it), "pure gain" (max residual
+  1e-4 against the scaled source), "the loudness it costs is reported", and "a
+  ceiling above 0 dBFS is REFUSED".
+* **THE ASK'S ARM IS AN ASK** (a real door bug, found by a measurement that
+  tried to be honest). `audio_generate` advertises `arm?`, and `tool_generate`
+  called `_generate(a)` - with its DEFAULT `arm="A"`. So every free-form
+  `arm: "B"` ask rendered on the small-sfx checkpoint, put the file in `A\s<seed>\`,
+  and ANSWERED `arm: "A"`. Every A/B number this door reported for a free-form
+  ask before 2026-12-13 is therefore unattributable - including the one that
+  made an earlier probe print "arm B" beside an `A\` path. Fixed (`arm =
+  a.get("arm")`, with the arm validation that already existed now reachable),
+  and the answer now carries the engine that made the file: `arm` AND `ckpt`
+  (`small_sfx` for A, `medium` for B), plus the B folder in the path. Gated five
+  ways: an unknown arm is REFUSED BY NAME (before the fix it was ignored and the
+  render happened), an arm string that names no engine ("A ") is refused rather
+  than defaulted, the A answer names the small-sfx ckpt, the B answer names the
+  medium ckpt and the `B\` folder, and the arm B bed's air is measured greater
+  than arm A's from the two files.
+* **Arm B (the medium weights) is a BRIGHTER INSTRUMENT, not a better one**, and
+  it is inside this card now that the prose lane is retired: on the 12 s stone
+  corridor bed, air 0.8760 / centroid 2344.7 Hz against arm A's 0.0119 / 143.4.
+  Ask B for wind, leaves, the hiss of moving air; ask A for body, room, stone. B
+  is **not ship-ready** and the door says so: its 2 s shield-thunk lands at
+  -17.83 LUFS against the -15.0 rung (the no-silent-shortfall gate fires), and
+  its 12 s bed measured a HARD `click` row (worst sample step x403 the median, z
+  303.8), so a B render needs the repair lane and a loudness pass the arm A doses
+  do not give it. Both numbers are in the arm's own spec note.
+* **Single-seed colour variance is not a guard regression.** The P0.7 set run
+  (arm A, seed 0, 16 rows) had **0 HARD rows on all 16** and 8 colour-law
+  failures (`band shape: 'upper' energy over the floor` on the step and sword
+  rows, flatness on the beds). The gates that fired are band-FRACTION laws, and
+  the ladder's lever is a flat gain, which moves fractions by exactly nothing:
+  those rows need a PROMPT law, a ladder dose, or the edit lane, decided per row
+  - the 0-GPU replay lane (`gm_replay.py` + an evidence JSON) is the cheap first
+  move, and it is how the sword row's two doses were settled (the `thwack` take's
+  `eq_peak fc=320 gain=2.5 q=0.6`, and the `clang` shelf_high at 4000 Hz cut from
+  +12 to **+9 dB**, which moved seed 21003's centroid 655 -> 600.3 Hz, inside the
+  619.6 window, while KEEPING upper 0.02450, the owner's "sharp" ask). The sweep
+  is **non-monotone** (+12 -> 655, +9 -> 600, +7.5 -> 681, +6 -> 603, +4 -> 584 Hz):
+  a take EQ moves the peak, the peak moves the ladder's makeup gain, and every
+  number the gate reads moves with it. A narrow Q 0.9 at 2.5 dB cleared the band
+  floor and shipped a HARD `true_peak_over` at -0.39 dBFS, which is the same
+  true-peak finding above arriving from the other direction.
+
 
 ### Laws the kit encodes (each one was paid for in this session)
 
@@ -1084,6 +1208,17 @@ response.
   autostart + `verify_audio.ps1` + bench post + memory. Gate: all PASS. (The
   line used to also claim "meshd service cards": measured 2026-12-11, the
   registry **row** ships and the **cards** do not - see P4 and P3 below.)
+* **P0.7** **DONE 2026-12-13** the free-form, ceiling and arm round: the prose lane
+  retired (VRAM 10090 -> 2351 MiB, meshd `busy` -> `safe`, the lease probe now
+  GRANTS), per-kind colour laws for free-form asks (from the accepted corpus, with
+  the honesty rule that a kind with < 2 accepted rows gets NO law and says so), the
+  prompt law shipped in `audio_caps` ("name the sources, not the register"), the
+  51st op `true_peak_limit` (the ceiling as a promise about the TRUE peak: 16/16
+  renders ship with 0 HARD rows, for 0-0.85 dB of loudness), and the door's arm law
+  fixed (`arm` was dropped on a free-form ask, so every arm B number this door
+  reported was unattributable). Gate: 507 kit gates, 48 door probes (55 with
+  `--gpu`), 14 edit probes, 9/9 smoke kinds - all 0 FAIL. Owner step: re-run
+  `.\retire_prose.ps1` elevated, or the prose task returns at next logon.
 * **P1** voice engines in isolated venvs (`C:\forge\venv_voice\*`), each with an
   audition gate (recall/lp/cpp). Fish lanes marked licence-restricted in cards.
 * **P4 (the merge into the portal project) DONE kit-side 2026-12-11** - the kit

@@ -33,6 +33,7 @@ import argparse
 import glob
 import json
 import os
+import sys
 import urllib.parse
 import urllib.request
 
@@ -161,6 +162,205 @@ def vram_truth_law(url):
               "number must never be the advertised headroom" % ("vram truth law", src))
 
 
+def freeform_law(url):
+    """P0.7 LAW (measured 2026-12-12): a FREE-FORM ask inherits a colour law by kind.
+
+    Every colour law in the set lives on a ROW, and the door's audio_generate
+    synthesizes a row from the ask, so a free-form ask had NO colour law: the 12 s
+    ambient ask rendered centroid 65.5 Hz with mid+upper+high = 0.0000 - a sub-bass
+    drone with no air and no drips - and passed, because the only floor in reach was
+    the global 60.0 Hz not-silence guard. The gate is four things:
+
+      1. the door ADVERTISES the per-kind law (audio_caps.freeform_laws_by_kind);
+      2. the ACCEPTED corpus satisfies every law (a law that fails the owner's own
+         accepted files is the run-#1 mistake: 62 of 96 candidates);
+      3. the coverage rule holds: a kind with >= 2 accepted rows HAS a law, a kind
+         with fewer has NONE (one row's number as a law for every future ask);
+      4. the law has TEETH: a 60 Hz drone is refused for the ambient kind, always,
+         and the real flagged material is refused when it is still on disk.
+    """
+    here = os.path.dirname(os.path.abspath(__file__))
+    caps = json.loads(call(url, "audio_caps")["text"])
+    laws = caps.get("freeform_laws_by_kind") or {}
+    kinds = caps.get("kinds") or []
+    # P0.7 (2026-12-13): THE PROMPT LAW TRAVELS WITH THE DOOR. A model that reads
+    # audio_caps before generating must not have to rediscover that a REGISTER word is
+    # a drone instruction. Measured on the 12 s ambient bed, one seed each, every
+    # number taken from the FILE by kit (the door's `measured` carries no band keys):
+    #   "a low room tone with air movement ..."  arm A   centroid  76.9 Hz  air 0.0020
+    #   "moving air through a dungeon, water drips, a torch crackle"
+    #                                          arm A        269.4 Hz       air 0.0211
+    #                                          arm B       2344.7 Hz       air 0.8760
+    # The ambient kind law is centroid 74.0 Hz / mid 0.0001, so the register ask PASSES
+    # as a drone by 2.9 Hz: the kind law catches the worst case, the prompt law is what
+    # buys the bed. Each probe reads one fact out of the caps, so a caps edit that drops
+    # a measurement fails by name.
+    plaw = str(((caps.get("laws") or {}).get("prompt_law")) or "")
+    for tag, ok in (
+            ("freeform law 1 register", "register" in plaw.lower()),
+            ("freeform law 2 sources", "source" in plaw.lower()),
+            ("freeform law 3 drone proof", "76.9" in plaw and "0.0020" in plaw),
+            ("freeform law 4 bed proof", "269.4" in plaw and "0.0211" in plaw
+             and "2344.7" in plaw and "0.8760" in plaw)):
+        print("%-5s %-26s %s" % ("PASS" if ok else "FAIL", tag, plaw[:110]))
+        if not ok:
+            fails[0] += 1
+    if not laws:
+        fails[0] += 1
+        print("FAIL %-26s the door advertises no freeform_laws_by_kind"
+              % "freeform kind law")
+        return
+    # kind of each accepted row, from the two specs
+    kind_of = {}
+    for path in (os.path.join(here, "gm_sfx.json"), os.path.join(here, "gm_ab.json")):
+        with open(path, encoding="utf-8") as fh:
+            for r in json.load(fh).get("kinds") or []:
+                kind_of.setdefault(r["id"], r["kind"])
+    with open(os.path.join(here, "accepted_corpus.json"), encoding="utf-8") as fh:
+        corpus = json.load(fh)["by_id"]
+    by_kind = {}
+    for rid, m in corpus.items():
+        k = kind_of.get(rid)
+        if k and isinstance(m.get("centroid_hz"), (int, float)):
+            by_kind.setdefault(k, []).append((float(m["centroid_hz"]), rid))
+    # 2 + 3: accepted material satisfies the law, and coverage follows the data.
+    # A kind gets a law when the accepted floor x0.6 is TIGHTER than the global
+    # centroid guard; where x0.6 is looser (shout: troll_idle sits at 84.7 Hz, so
+    # 50.8 < the global 60) the global guard already binds and a law would be
+    # decoration - the gate FAILs either way if the spec disagrees with the corpus.
+    with open(SPEC, encoding="utf-8") as fh:
+        global_floor = float((json.load(fh).get("defaults") or {})
+                             .get("centroid_min_hz") or 0.0)
+    bad, thin, tight = [], [], []
+    for k in kinds:
+        pts = by_kind.get(k) or []
+        law = (laws.get(k) or {}).get("centroid_min_hz")
+        if len(pts) < 2:
+            if law is not None:
+                thin.append("%s has only %d accepted row(s) and a %s Hz law"
+                            % (k, len(pts), law))
+            continue
+        derived = round(0.6 * min(pts)[0], 1)
+        if derived <= global_floor:
+            if law is not None:
+                thin.append("%s: accepted x0.6 is %s Hz, looser than the global %s, "
+                            "so a law here is decoration" % (k, derived, global_floor))
+            continue
+        if law is None:
+            thin.append("%s: %d accepted rows give a %s Hz floor (global %s) and the "
+                        "kind has NO law" % (k, len(pts), derived, global_floor))
+            continue
+        if abs(law - derived) > 0.5:
+            thin.append("%s: the law %s is not the accepted floor x0.6 (%s)"
+                        % (k, law, derived))
+            continue
+        worst = min(pts)
+        if worst[0] < law:
+            bad.append("%s: accepted %s sits at %s Hz, under the %s Hz law"
+                       % (k, worst[1], worst[0], law))
+        tight.append("%s %s/%s margin %.1f Hz" % (k, law, worst[1], worst[0] - law))
+    print("PASS %-26s %d kind laws; accepted tightest: %s"
+          % ("freeform kind law", len(laws), "; ".join(tight)))
+    for msg in bad:
+        fails[0] += 1
+        print("FAIL %-26s %s" % ("freeform kind law", msg))
+    for msg in thin:
+        fails[0] += 1
+        print("FAIL %-26s coverage: %s" % ("freeform kind law", msg))
+    # 4: the BAND floors, the same derivation rule (accepted minimum x 0.5), because
+    # the centroid floor alone was not a law: the re-render moved the drone from 65.5
+    # to 93.4 Hz and it PASSED with mid+upper+high = 0.0000.
+    bmin_bad, bmin_tight = [], []
+    for k in sorted(laws):
+        for band, lim in sorted(((laws[k] or {}).get("band_frac_min") or {}).items()):
+            key = "%s_frac" % band
+            pts = sorted((float(m[key]), rid) for rid, m in corpus.items()
+                         if kind_of.get(rid) == k and isinstance(m.get(key), (int, float)))
+            if len(pts) < 2:
+                bmin_bad.append("%s band %s: only %d accepted row(s) to derive from"
+                                % (k, band, len(pts)))
+                continue
+            worst, wid = pts[0]
+            derived = round(worst * 0.5, 6)
+            if worst < lim:
+                bmin_bad.append("%s: accepted %s sits at %s, under the %s floor"
+                                % (k, wid, worst, lim))
+            if abs(lim - derived) > max(0.00005, derived * 0.2):
+                bmin_bad.append("%s band %s: the floor %s is not the accepted min x0.5 "
+                                "(%s from %s)" % (k, band, lim, derived, wid))
+            bmin_tight.append("%s.%s >= %s (accepted min %s at %s)"
+                              % (k, band, lim, worst, wid))
+    print("%-5s %-26s %s" % ("PASS" if not bmin_bad else "FAIL",
+                             "freeform band floor", "; ".join(bmin_tight) or "none stated"))
+    for msg in bmin_bad:
+        fails[0] += 1
+        print("FAIL %-26s %s" % ("freeform band floor", msg))
+    # 5: teeth, on a drone that exists in code (a 60 Hz sine: no air at all), plus the
+    # real flagged render, which is the finding the law was written for
+    import numpy as np
+    import kit
+    sr = 48000
+    tone = 0.3 * np.sin(2.0 * np.pi * 60.0 * np.arange(int(3.0 * sr)) / sr)
+    tm = kit.measure(tone, sr)
+    amblaw = (laws.get("ambient") or {}).get("centroid_min_hz")
+    ambmid = ((laws.get("ambient") or {}).get("band_frac_min") or {}).get("mid")
+    teeth = (amblaw is not None and ambmid is not None
+             and tm["centroid_hz"] < amblaw and tm["mid_frac"] < ambmid)
+    print("%-5s %-26s a 60 Hz drone: centroid %s Hz (floor %s), mid %s (floor %s)"
+          % ("PASS" if teeth else "FAIL", "freeform law teeth", tm["centroid_hz"],
+             amblaw, tm["mid_frac"], ambmid))
+    if not teeth:
+        fails[0] += 1
+    drone = r"C:\forge\ComfyUI\output\gm_mcp\A\s90210\gen_ambient.wav"
+    if os.path.exists(drone):
+        rm = kit.load(drone)[0]
+        rm = kit.measure(rm, 48000)
+        ok_m = amblaw is not None and ambmid is not None \
+            and rm["centroid_hz"] < amblaw and rm["mid_frac"] < ambmid
+        print("%-5s %-26s centroid %s Hz (floor %s), mid %s (floor %s)"
+              % ("PASS" if ok_m else "FAIL", "freeform law teeth (material)",
+                 rm["centroid_hz"], amblaw, rm["mid_frac"], ambmid))
+        if not ok_m:
+            fails[0] += 1
+    # the door MERGES the law into the synthesized row (0 GPU: the row builder only)
+    sys.path.insert(0, os.path.join(os.path.dirname(here), "tools"))
+    import audio_mcp
+    spec, row = audio_mcp._row_from_args({"kind": "ambient", "prompt": "a stone room tone"})
+    got = row.get("centroid_min_hz")
+    gband = (row.get("band_frac_min") or {}).get("mid")
+    neg = row.get("negative") or ""
+    ok = (got == amblaw and gband == ambmid and "drone" in neg and "rumble" in neg)
+    print("%-5s %-26s row carries centroid_min_hz=%s, mid floor %s, negative tail %d terms"
+          % ("PASS" if ok else "FAIL", "freeform law merge", got, gband,
+             len(neg.split(","))))
+    if not ok:
+        fails[0] += 1
+    spec2, row2 = audio_mcp._row_from_args({"kind": "stairs", "prompt": "a stone step"})
+    ok2 = "centroid_min_hz" not in row2 and "NO kind colour law" in row2.get("note", "")
+    print("%-5s %-26s an uncovered kind says so in the row note (%s)"
+          % ("PASS" if ok2 else "FAIL", "freeform law honesty",
+             "no law invented" if ok2 else "silent"))
+    if not ok2:
+        fails[0] += 1
+    # an ask may RAISE the floor, and the raise must survive
+    spec3, row3 = audio_mcp._row_from_args({"kind": "ambient", "prompt": "a cave bed",
+                                           "centroid_min_hz": 140.0})
+    ok3 = row3.get("centroid_min_hz") == 140.0
+    print("%-5s %-26s ask override 140.0 -> %s"
+          % ("PASS" if ok3 else "FAIL", "freeform law override",
+             row3.get("centroid_min_hz")))
+    if not ok3:
+        fails[0] += 1
+    # THE TEETH OF THE LAW THE ABOVE PROBES ONLY ADVERTISE (P0.7, 2026-12-13): the
+    # kind law rides a free-form ask ONLY IF the ask reaches the engine the caller
+    # named. `audio_generate` advertises `arm?`, and `tool_generate` used to call
+    # `_generate(a)` with its default arm "A", so every free-form `arm: "B"` ask
+    # rendered on the small-sfx checkpoint and ANSWERED `arm: "A"` - a measurement with
+    # no engine attached to it (the fix: `_generate(a, arm=a.get("arm"))`; the
+    # measurement is temp/arm_b.py). Both probes live in `cpu_probes`, 0 GPU: an
+    # unknown arm is refused BY NAME, and an arm that names no engine is refused too.
+
+
 def cpu_probes(url):
     rep = rpc(url, "initialize", {"protocolVersion": "2025-03-26", "capabilities": {},
                                  "clientInfo": {"name": "verify_door", "version": "1"}})
@@ -183,6 +383,7 @@ def cpu_probes(url):
          ["ok", "engine_up", "vram_total_mib", "vram_free_mib", "pytorch_version",
           "stats.renders"])
     vram_truth_law(url)
+    freeform_law(url)
     show("audio_caps", call(url, "audio_caps"),
          ["contract.samplerate", "contract.subtype", "contract.channels_one_shot",
           "ceiling_dbfs", "ops", "rooms", "kinds", "engines.A.label"])
@@ -311,6 +512,21 @@ def cpu_probes(url):
             "ops": [{"op": "inpaint", "params": {"spans": [[0.2, 0.212]],
                                                  "mode": "take",
                                                  "src": r"C:\Windows\System32\cmd.exe"}}]})),
+        # P0.7 (2026-12-13): THE ASK'S ARM IS AN ASK, WITH TEETH. `audio_generate`
+        # advertises `arm?` and `tool_generate` used to call `_generate(a)` with its
+        # default arm "A", so EVERY free-form `arm: "B"` ask rendered on the small-sfx
+        # checkpoint and ANSWERED `arm: "A"` - a measurement with no engine attached
+        # (the fix: `arm_b.py` renders the same bed on both arms and the table
+        # attributes every number). 0-GPU gates: an unknown arm is refused BY NAME
+        # (before the fix it was ignored and the render happened on A), and an arm that
+        # names NO engine is refused too - the door must not fall back to a default and
+        # then report it as the ask.
+        ("arm B ask honours arm Z", call(url, "audio_generate", {
+            "kind": "ambient", "arm": "no-such-arm", "seed": 999, "seconds": 1.0,
+            "prompt": "a forest bed"})),
+        ("arm naming a real engine", call(url, "audio_generate", {
+            "kind": "ambient", "arm": "A ", "seed": 999, "seconds": 1.0,
+            "prompt": "a forest bed"})),
     ]:
         show(tag, res, expect_error=True)
     show("audio_free", call(url, "audio_free"),
@@ -323,14 +539,78 @@ def gpu_probes(url):
         "kind": "combat", "arm": "A", "seed": 4242,
         "prompt": "a heavy sword hit on a monster body: a dampened metal clang "
                   "mixed with a soft thwack, one short one-shot, no long tail"}),
-        ["verdict", "n_gates", "n_failed", "shippable", "out.path",
+        ["verdict", "n_gates", "n_failed", "shippable", "out.path", "arm", "ckpt",
          "measured.lufs", "measured.peak_dbfs", "measured.centroid_hz"])
     if g and g.get("verdict") != "PASS":
         for f in (g.get("failures") or [])[:6]:
             print("     gate: %s" % str(f)[:180])
+    # P0.7: the answer must NAME THE ENGINE that made the file, so the number on it
+    # is attributable to a checkpoint (measured 2026-12-13: before the fix a free-form
+    # arm "B" ask answered arm "A" and carried no ckpt at all).
+    named = bool(g) and str(g.get("arm")) == "A" and "small_sfx" in str(g.get("ckpt"))
+    print("%-5s %-26s answer says arm=%s ckpt=%s"
+          % ("PASS" if named else "FAIL", "the answer names its engine",
+             (g or {}).get("arm"), (g or {}).get("ckpt")))
+    if not named:
+        fails[0] += 1
+    # THE POSITIVE HALF OF THE ARM LAW, on the card: ask for arm B (the medium
+    # checkpoint) and the answer must say B, name the medium ckpt, and put the file
+    # in the B folder. Before the fix this probe's ask rendered on A and answered A.
+    b = show("audio_generate arm B", call(url, "audio_generate", {
+        "kind": "combat", "arm": "B", "seed": 4243, "seconds": 2.0,
+        "prompt": "a sword hit on a wooden shield: a short wood thunk, one-shot"}),
+        ["verdict", "arm", "ckpt", "out.path", "measured.lufs", "measured.centroid_hz"])
+    if b:
+        attr = (str(b.get("arm")) == "B" and "medium" in str(b.get("ckpt"))
+                and str(((b.get("out") or {}).get("path")) or "").count(os.sep + "B" + os.sep) >= 1)
+        print("%-5s %-26s arm=%s ckpt=%s in the B folder: %s"
+              % ("PASS" if attr else "FAIL", "the arm B file is attributable",
+                 b.get("arm"), b.get("ckpt"),
+                 ((b.get("out") or {}).get("path"))))
+        if not attr:
+            fails[0] += 1
+        for f in (b.get("failures") or [])[:4]:
+            print("     gate: %s" % str(f)[:180])
+    # THE LAW THE ARM LAW BUYS (measured 2026-12-13): the SAME bed ask on both arms,
+    # every number taken FROM THE FILES by kit (the door's `measured` carries no band
+    # keys). Arm B, the medium weights, is a BRIGHTER INSTRUMENT, not a better one: on
+    # the 12 s stone corridor bed it measured air (mid+upper+high energy frac) 0.8760
+    # against arm A's 0.0119, centroid 2344.7 Hz against 143.4. So: ask B for wind,
+    # leaves, the hiss of moving air; ask A for body, room, stone. Gated as a number so
+    # the next model reads a law and not a taste.
+    bed = ("a stone corridor ambience: moving air through a dungeon, occasional water "
+           "drips, a faint torch crackle, continuous bed, no music")
+    import kit                                                # noqa: F401 (local, as in freeform_law)
+    air = {}
+    for arm, seed in (("A", 4251), ("B", 4252)):
+        rr = call(url, "audio_generate", {"kind": "ambient", "arm": arm, "seed": seed,
+                                         "seconds": 8.0, "prompt": bed})
+        # `call()` ALREADY flattens the MCP envelope to {is_error, text}; unwrapping
+        # `content` again is a probe bug that made every file "missing" (measured:
+        # this probe FAILed with `arms with a file on disk: []` while the door's
+        # stats.renders counted both beds).
+        dd = json.loads(rr.get("text") or "{}")
+        p = (dd.get("out") or {}).get("path")
+        if p and os.path.exists(p) and str(dd.get("arm")) == arm:
+            xx, ss = kit.load(p)
+            mm = kit.measure(xx, ss)
+            air[arm] = (mm["mid_frac"] + mm["upper_frac"] + mm["high_frac"],
+                        mm["centroid_hz"])
+    if air.get("A") and air.get("B"):
+        ok = air["B"][0] > air["A"][0]
+        print("%-5s %-26s air A %s (centroid %s Hz) vs B %s (centroid %s Hz)"
+              % ("PASS" if ok else "FAIL", "B is the air arm, A the body arm",
+                 "%.5f" % air["A"][0], "%.1f" % air["A"][1],
+                 "%.5f" % air["B"][0], "%.1f" % air["B"][1]))
+        if not ok:
+            fails[0] += 1
+    else:
+        fails[0] += 1
+        print("FAIL %-26s arms with a file on disk: %s (the answer must also say the "
+              "arm it rendered)" % ("B is the air arm, A the body arm", sorted(air)))
     r = show("audio_render_row", call(url, "audio_render_row", {
         "row": "sword_hit_monster", "arm": "A", "seed": 21002}),
-        ["row", "verdict", "n_gates", "n_failed", "out.path", "measured.lufs"])
+        ["id", "verdict", "n_gates", "n_failed", "out.path", "measured.lufs"])
     if r and r.get("verdict") != "PASS":
         for f in (r.get("failures") or [])[:6]:
             print("     gate: %s" % str(f)[:180])

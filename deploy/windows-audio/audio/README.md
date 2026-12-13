@@ -13,7 +13,7 @@ document: what to run, what the numbers mean, where the bodies are buried.
 
 | file | what it is | GPU |
 |---|---|---|
-| `kit.py` | 50-op DSP surface + the measurement surface (`analyze`, `band_profile`, `lufs`, `onsets`, `rt60`, ...) + `mix_layers_at`, `match_takes`, `ROOMS`, `STYLES`, `OPS` | no |
+| `kit.py` | 51-op DSP surface + the measurement surface (`analyze`, `band_profile`, `lufs`, `onsets`, `rt60`, ...) + `mix_layers_at`, `match_takes`, `ROOMS`, `STYLES`, `OPS` | no |
 | `gm_set.py` | one row: render the takes, run the chain, mix, gate. Also `validate(spec)`, the spec's own law check | render yes |
 | `gm_ab.py` | the A/B harness: the same row across arms (model / sampler / DSP lane), ranked by a cost, one audition + best per row | yes |
 | `gm_replay.py` | rebuilds a row from the RAW FLACs a past run left on disk and re-gates it. Laws and op doses get settled in milliseconds, at 0 GPU seconds | no |
@@ -45,7 +45,7 @@ of faking it with a limiter).
 ## Run order
 
 ```
-# 1. the kit itself (499 gates, ~36 s, CPU only)
+# 1. the kit itself (507 gates, ~40 s, CPU only)
 C:\forge\venv\Scripts\python.exe C:\forge\kit\audio\verify_dsp.py
 
 # 1b. the door, over HTTP (the door must be listening: ..\start_audio_mcp.ps1)
@@ -190,7 +190,7 @@ Loudness windows need >= 3072 samples.
 
 API facts that bite: `kit.analyze` has NO `crest_db` key (crest = `peak_dbfs -
 lufs`); `kit.band_profile(...)["bands"]` is a LIST of dicts (build a name->frac
-dict); `kit.OPS[name]` is a `(fn, "param,signal")` tuple and 39 of the 50 take
+dict); `kit.OPS[name]` is a `(fn, "param,signal")` tuple and 40 of the 51 take
 `(x, sr, ...)`; the ops that measure their own work return `(y, report)` and their
 `OPS` entry is a lambda that DROPS the report, so read them through
 `kit.REPORT_OPS` - `apply_op(name, x, sr, params, report_out=d)` and
@@ -391,7 +391,7 @@ GET  /files/<name>  a WAV the door produced (audio/wav)
 | tool | what it does |
 |---|---|
 | `audio_health` | measured state: engine, VRAM/RAM in MiB (`vram_free_mib` = the DEVICE's free, the commit budget, from meshd's nvml; `vram_free_engine_pool_mib` = the engine's pool, NOT headroom), queue, lease, counters, the contract |
-| `audio_caps` | the surface as data: contract, ladder, rooms, styles, 50 ops, the engine arms, the nine laws. Read this first |
+| `audio_caps` | the surface as data: contract, ladder, rooms, styles, 51 ops, the engine arms, the nine laws. Read this first |
 | `audio_laws` | what the gates will ask of a row: the accepted sibling's measures, the colour/flatness/cpp/audibility laws, the take list, plus the accepted-corpus law check (`law_gate_problems`) |
 | `audio_ops` | the op table with its MEASURED deltas (from `ops_character.json`), one op or all 50, plus `report_ops` (the ops whose report travels in `audio_edit`'s `op_reports`) |
 | `audio_analyze` | measure a file the way the gates measure it (`kit.measure` + the full `kit.analyze` report + the six band fracs) |
@@ -456,7 +456,7 @@ POSITIONAL arguments - compute the boolean on its own line.
 **Test it** (the door must be listening; `restart_audio_mcp.ps1`):
 
 ```
-C:\forge\venv\Scripts\python.exe C:\forge\kit\audio\verify_door.py          # 34 probes, CPU only
+C:\forge\venv\Scripts\python.exe C:\forge\kit\audio\verify_door.py          # 48 probes, CPU only (55 with --gpu)
 C:\forge\venv\Scripts\python.exe C:\forge\kit\audio\verify_door.py --gpu    # adds the two renders
 powershell -ExecutionPolicy Bypass -File C:\forge\kit\verify_audio.ps1 -Full
 ```
