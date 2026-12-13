@@ -45,8 +45,89 @@
 .wr-result[data-tone="bad"]{color:#c44}
 .wr-result[data-tone="good"]{color:#2a8f5a}
 .wr-forms{display:grid;gap:12px;grid-template-columns:1fr;min-width:0}
+/* the agent-facts card's tables scroll inside the card: actor names, kinds,
+   and audit details are long. */
+.scroll{overflow-x:auto}
+.scroll table{min-width:520px}
 @media(min-width:760px){.wr-forms{grid-template-columns:2fr 1fr}}
 </style>
+
+<div class="card" id="agent-facts">
+  <h3>Agent facts for the knowledge base</h3>
+  {# Mesh P1 (owner ruling; card moved from Health to the top of this page,
+     2026-12-12, and renamed: "Mesh quarantine" said where the rows come from,
+     not what the verb does). Remote-agent memory writes land pending;
+     Publish adds the fact to the portal's knowledge base (additive, audited);
+     Reject deletes it (confirm, as every delete). The trail below is the
+     mesh's own event record. #}
+  <p class="mut">Each row is a durable fact a remote machine recorded — a
+    decision, a constraint, a measured finding. <b>Publish</b> adds it to the
+    portal's knowledge base, where every connected machine and every future
+    session can search it and cite it — that is how this box's lessons reach
+    the next run. <b>Reject</b> deletes it for good; this is a review queue,
+    not a hiding place.</p>
+  {% if mesh.pending %}
+  <div class="scroll"><table>
+    <tr><th>fact</th><th>from</th><th>age</th><th></th></tr>
+    {% for p in mesh.pending %}
+    <tr>
+      <td style="max-width:34rem">{{ p.text[:160] }}{% if p.text|length > 160 %}…{% endif %}
+        {% if p.tags %}<span class="mut">[{{ p.tags }}]</span>{% endif %}</td>
+      <td class="mono">{{ p.actor }}{% if p.source %}<span class="mut"> · {{ p.source }}</span>{% endif %}</td>
+      <td>{{ p.ago }}</td>
+      <td style="white-space:nowrap">
+        <button class="ghost" style="padding:4px 10px;font-size:13px"
+                onclick="meshVerb('/api/mesh/promote', {{ p.id }}, false)">Publish</button>
+        <button class="ghost" style="padding:4px 10px;font-size:13px"
+                onclick="meshVerb('/api/mesh/reject', {{ p.id }}, true)">Reject</button>
+      </td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  {% else %}
+  <p class="mut">nothing waiting — when a remote agent records a fact it lands
+    here for your call, and Publish is the one press that shares it with every
+    machine (tokens and scopes: Settings → Mesh identities).</p>
+  {% endif %}
+  <div class="kv"><span class="k">waiting for your call</span><b>{{ mesh.count_pending }}</b></div>
+  {# The forge-finals drop zone: files arrive by the owner's hands (the mesh
+     door carries words, not bytes); this row answers "did they land?". #}
+  <div class="kv"><span class="k">icon finals inbox</span><b>
+    {%- if iconinbox.count %} {{ iconinbox.count }} PNG ({{ iconinbox.bytes // 1024 }} KB), newest
+      {{ iconinbox.newest }} · {{ iconinbox.age_s|dur }} ago
+    {%- else %} empty — {{ iconinbox.dir }}{% endif %}</b></div>
+  {# Comcast rotates the delegated IPv6 prefix; the router's IPv6 DNS fields
+     are static GUAs, so a rotation stales them — this row is the alert with
+     the paste strings (PIHOLE_MESH_PLAN §14). #}
+  <div class="kv"><span class="k">mesh IPv6 prefix</span><b>
+    {%- if prefixwatch.changed %} ROTATED {{ prefixwatch.prev }} → {{ prefixwatch.prefix }} — re-paste router IPv6 DNS: {{ prefixwatch.pastes }}
+    {%- elif prefixwatch.prefix %} {{ prefixwatch.prefix }} — stable
+    {%- else %} not probed — press refresh (probes pihole.home.lan over ssh){% endif %}</b></div>
+  <h3 style="margin-top:14px">Mesh trail</h3>
+  {% if mesh.events %}
+  <div class="scroll"><table>
+    <tr><th>who</th><th>what</th><th>detail</th><th>ago</th></tr>
+    {% for e in mesh.events %}
+    <tr><td class="mono">{{ e.actor }}</td><td>{{ e.kind }}</td>
+      <td class="mono">{{ e.detail }}</td><td>{{ e.ago }}</td></tr>
+    {% endfor %}
+  </table></div>
+  {% else %}
+  <p class="mut">no mesh traffic yet.</p>
+  {% endif %}
+</div>
+
+<script>
+async function meshVerb(path, id, isReject) {
+  if (isReject && !confirm("Reject this agent fact? It is deleted, not hidden."))
+    return;
+  const r = await fetch(path, {method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({id: id, confirm: true})});
+  if (r.ok) location.reload();
+  else alert(((await r.json()) || {}).detail || ("mesh call failed: " + r.status));
+}
+</script>
 
 <div class="card">
   <h3>Benches</h3>

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Issue a mesh identity (docs/MESH_PROPOSAL.md, phase P0).
 
-    python3 tools/issue_agent_token.py rainbowblock --machine RainbowBlock.local
+    python3 tools/issue_agent_token.py rainbowblock --machine RainbowBlock.home.lan
 
 Prints the token **once**, with a paste-ready `mcp` block for the peer's
 opencode.json. The portal stores the token's hash and can never show it
@@ -28,6 +28,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("name", help="the identity's slug, e.g. rainbowblock-forge")
     ap.add_argument("--machine", default="", help="which box this identity runs on")
     ap.add_argument("--scopes", default="read", help="read | read,write")
+    ap.add_argument("--deliver-to", default="",
+                    help="mesh node name (e.g. forge): also land the token in the "
+                         "hub as agent-token-<name> addressed to that node, so the "
+                         "box fetches it with meshctl (docs/MESH_SERVICE_BROKER.md)")
     args = ap.parse_args(argv)
 
     scopes = tuple(s.strip() for s in args.scopes.split(",") if s.strip())
@@ -49,6 +53,15 @@ def main(argv: list[str] | None = None) -> int:
     print(f'#       "headers": {{"Authorization": "Bearer {token}"}}')
     print("#     }")
     print("#   }")
+    if args.deliver_to.strip():
+        from app.core import meshsvc
+        d = meshsvc.deliver(row["name"], token, args.deliver_to)
+        if d.get("ok"):
+            print(f"\n# delivered to the hub: record {d['record']} for node {d['node']};")
+            print(f"# the box fetches it with:  {d['fetch_with']}")
+        else:
+            print(f"\n# DELIVERY FAILED: {d.get('error')}", file=sys.stderr)
+            print("# the token above is still live - use the paste path.", file=sys.stderr)
     return 0
 
 

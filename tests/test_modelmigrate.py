@@ -112,6 +112,36 @@ def rows_by_id() -> dict[str, dict]:
 
 # ---------------------------------------------------------------- naming
 
+def test_author_names_over_the_safety_cap_recanonicalize_to_the_dir(tmp_path):
+    """The DavidAU lesson (live, 2026-11-18): a 65-char author filename
+    overflowed the 64-char safety cap and REFUSED a clean 15 GB migration.
+    The destination directory carries the identity (the router names models
+    by directory), so an overlong file name recanonicalizes to
+    "<dest>.gguf" - shard markers and sidecar prefixes ride; the source
+    name survives in index metadata."""
+    hub = hub_root()
+    long_name = "L3.2-8X3B-MOE-Dark-Champion-Inst-18.4B-uncen-ablit_D_AU-Q6_k.gguf"
+    assert len(long_name) == 65  # one over the cap; the live name
+    seed(hub, "DavidAU/LongName-GGUF",
+         [long_name, "mmproj-" + "z" * 60 + ".gguf"])
+    index_all(hub)
+    plan = mm.plan_for("DavidAU/LongName-GGUF")
+    assert not plan["problems"], plan["problems"]
+    by_role = {f["role"]: f for f in plan["files"]}
+    name = by_role["model"]["name"]
+    # the recanonicalized name: bounded, .gguf, and headed by the
+    # destination directory's identity (the router's model id is the DIR;
+    # a truncation that sheds the quant tail loses nothing structural)
+    assert len(name) <= 64 and name.endswith(".gguf")
+    assert name.startswith(plan["dest_name"][:12])
+    # the mmproj sidecar keeps its router-parsed prefix and the cap
+    assert by_role["mmproj"]["name"].startswith("mmproj-")
+    assert len(by_role["mmproj"]["name"]) <= 64
+    mm.apply(plan)
+    dest = Path(plan["dest"])
+    assert (dest / name).is_file()
+
+
 def test_one_directory_per_quant_named_base_dash_quant(tmp_path):
     """The depth law made manifest: llama.cpp gives a directory ONE model id
     (the last .gguf iterated wins), so quants live in sibling directories,
@@ -292,6 +322,56 @@ def test_apply_rolls_back_its_own_names_and_leaves_the_cache_whole(tmp_path):
         "the rollback must leave no names behind"
     assert link.exists(), "the cache is untouched — deletion is the LAST phase"
     assert "org/RB-GGUF:Q4_K_M" in rows_by_id(), "the cache row survives a rollback"
+
+
+def test_owner_renames_are_adopted_by_the_ledger(tmp_path):
+    """The `mv` lesson (live 2026-11-18): renaming model dirs by hand left
+    the placement ledger naming dead dirs (inventory errors). The rescan
+    adopts the rename when the FILE SET proves the new home: the row
+    re-keys, file paths follow, and personality/config references ride."""
+    hub = hub_root()
+    seed(hub, "org/Renamed-GGUF", ["ren-Q4_K_M.gguf"])
+    index_all(hub)
+    plan = mm.plan_for("org/Renamed-GGUF", "Q4_K_M")
+    mm.apply(plan)
+    db.execute("INSERT INTO personalities (name, models_max, models, global, "
+               "created_at, updated_at) VALUES ('mig-rename', 1, ?, '{}', ?, ?)",
+               (json.dumps([plan["dest_name"]]), time.time(), time.time()))
+    old = Path(plan["dest"])
+    new = old.parent / "Sensible-Name-Q4_K_M"
+    old.rename(new)  # the owner's mv
+    modelindex.rescan()
+    rows = db.query("SELECT id, dir FROM models WHERE id='Sensible-Name-Q4_K_M'")
+    assert rows and rows[0]["dir"] == str(new), "the ledger re-keyed to the live dir"
+    assert not db.query("SELECT id FROM models WHERE id=?", (plan["dest_name"],)), \
+        "the pre-rename row is gone, not stranded"
+    fpaths = [r["path"] for r in db.query(
+        "SELECT path FROM model_files WHERE path LIKE ?", (str(new) + "%",))]
+    assert fpaths, "file paths followed the rename"
+    ids = json.loads(db.query("SELECT models FROM personalities WHERE "
+                              "name='mig-rename'")[0]["models"])
+    assert ids == ["Sensible-Name-Q4_K_M"], "the personality follows the rename"
+
+
+def test_ambiguous_renames_are_left_alone(tmp_path):
+    """Proven, never guessed: two live dirs carrying the same file name
+    (a copy, not a rename) must NOT adopt - the row keeps pointing at
+    the truth it knows."""
+    hub = hub_root()
+    seed(hub, "org/Ambig-GGUF", ["amb-Q8_0.gguf"])
+    index_all(hub)
+    plan = mm.plan_for("org/Ambig-GGUF", "Q8_0")
+    mm.apply(plan)
+    old = Path(plan["dest"])
+    twin = old.parent / (old.name + "-copy")
+    twin.mkdir()
+    (twin / old.name.replace(old.name, "amb-Q8_0.gguf")).write_bytes(
+        (old / "amb-Q8_0.gguf").read_bytes())
+    old.rename(old.parent / "gone-dir-amb-Q8_0")  # original vanished
+    twin.rename(old)                              # and its name lives elsewhere
+    modelindex.rescan()
+    row = db.query("SELECT dir FROM models WHERE id=?", (plan["dest_name"],))
+    assert row, "the row survives: a rename with two candidate homes is not guessed"
 
 
 def test_personality_and_config_references_follow_the_move(tmp_path):

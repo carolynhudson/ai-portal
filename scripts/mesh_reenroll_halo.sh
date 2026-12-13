@@ -7,7 +7,7 @@
 set -e
 M="${MESHCTL:-$HOME/.local/bin/meshctl}"
 K="$HOME/ai/config/ssh/mesh_admin"
-H="meshops@pihole.local"
+H="meshops@pihole.home.lan"  # unicast DNS; .local is mDNS and intermittently unresolvable (leaf rotted 2026-11-27)
 ROOT_CA="$HOME/ai/state/mesh/root_ca.crt"
 test -x "$M" || { echo "meshctl missing"; exit 1; }
 test -f "$K" || { echo "portal ssh key missing; cannot mint-renew"; exit 1; }

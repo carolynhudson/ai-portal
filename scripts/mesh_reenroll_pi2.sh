@@ -1,5 +1,6 @@
 #!/bin/sh
-# Daily pihole2 node-cert re-enroll (root cron on pihole.local).
+# Daily pihole2 node-cert re-enroll (root cron on pihole). Targets
+# pihole2.home.lan: .local is mDNS and intermittently unresolvable.
 # Mint a fresh 24h leaf from the mesh root, ship it over the proven
 # root->meshops staging channel, enroll on pi2. Identity age key on
 # pi2 is stable; the hub rotates the fingerprint, ownership migrates.
@@ -14,9 +15,9 @@ set -e
   --san pihole2 --not-before 0m --not-after 24h \
   --no-password --insecure -f >/dev/null
 chmod 600 /tmp/mre.key
-rsync -q -e "ssh -i /root/.ssh/id_ed25519_sync -o BatchMode=yes" \
-  /tmp/mre.crt /tmp/mre.key meshops@pihole2.local:~/
-ssh -o BatchMode=yes -i /root/.ssh/id_ed25519_sync meshops@pihole2.local \
+rsync -q -e "ssh -i /root/.ssh/id_ed25519_sync -o BatchMode=yes -o StrictHostKeyChecking=accept-new" \
+  /tmp/mre.crt /tmp/mre.key meshops@pihole2.home.lan:~/
+ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -i /root/.ssh/id_ed25519_sync meshops@pihole2.home.lan \
   "sudo bash -c 'mv /home/meshops/mre.crt /root/.mre.crt; mv /home/meshops/mre.key /root/.mre.key; chmod 600 /root/.mre.key; HOME=/root meshctl enroll --name pihole2 --cert-file /root/.mre.crt --key-file /root/.mre.key --root-ca /root/root_ca.crt --roles hub-standby --hub pihole.home.lan:9443; rm -f /root/.mre.crt /root/.mre.key'"
 rm -f /tmp/mre.crt /tmp/mre.key
 echo "pihole2 re-enrolled $(date -Is)"

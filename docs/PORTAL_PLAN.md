@@ -8834,3 +8834,142 @@ the refspec too; dead remote skips the fetch (counts local, page says
 so). 4 tests (refresh-before-count ordering, pat refresh token-free,
 dead-remote skip, push refspec). Live witness: gate healed from the
 stale "ahead 2" to honest "ahead 1" (the fix commit itself).
+
+**6.14.1zzza -- mesh API-key audit card; the clobber law.** Owner
+goal: when the portal routes llama.cpp traffic, ONE api key guards
+every network-accessible router in the mesh. The halo half ALREADY
+EXISTED (e4b3428: llamakey.generate/revoke/reveal/live_state/
+request_headers/web_ui_url -- --api-key-file wiring + live probe).
+New mesh half lives IN that module: canonical() = hub secret
+'llama-api-key' (hub down says so); _probe classifies guarded/open/
+guarded-mismatch/down per router; bundle() aggregates halo + forge
+router (local_match as bool only, 60 s cache). /mesh renders the card
+(source + length + policy, per-router verdict); the hazard state is
+NAMED: halo :8080 = 'OPEN (unguarded)', forge :8082 = guarded
+key-mismatch (the ONE-token guards it today). Read-only by law:
+applying the key = router restart = model swap = owner migration
+lane; remote SET = meshd confirm-gated verb (bench ask). AIPP_MESH_
+DOORS now lists halo's own door (http://127.0.0.1:8092) beside the
+forge's -- /place: 44 cards, 2 doors. TWO LAWS BANKED THE HARD WAY:
+(1) Jinja bundle keys must not collide with dict METHODS -- 'keys'
+made b.keys resolve to the bound method, rows silently vanished;
+renamed 'keyaudit'. (2) NEVER write over a tracked path without
+reading it first: my new 'llamakey.py' write CLOBBERED the existing
+module, app/router.py's web_ui_url call exploded, the dashboard pulse
+rendered empty -- deterministic, bisected, caught by the UI suite
+before any commit. Restore-from-HEAD + merge-append restored the
+original intact (+42 network tests pass). The UI suite is the net:
+it caught a crash my unit tests did not model.
+
+**6.14.1zzzb -- mesh_lease client: the portal becomes a placement ACTOR**
+(owner GO). /place grows the VRAM-offload lane, built on four laws:
+(1) ADMISSION IS THE LEDGER -- mesh_lease grants (measured free minus
+committed) BEFORE mesh_router_offload applies -ngl 99; meshd refuses
+apply with no live lease, a RAM-only lease, an expired lease (wire-
+proven on halo 0.3.4: 'commits no VRAM' + dead-lease refusals);
+(2) PRESETS STAY -ngl 0 -- the offload is a per-placement patch on the
+NODE (meshd -> forge-mcp: section-scoped presets.ini edit, timestamped
+.bak, warm ping, measured warm_ms), release reverts the preset; GPU
+weights free at the router's own idle-sleep (900 s) / next model
+switch -- nothing is ever force-unloaded (owner migration law);
+(3) CONFIRM-GATE TWO-PHASE, route-side, zero JS -- phase=gate renders
+the exact effect + nonce; ONLY the nonce's apply runs a verb; nonce is
+single-use, 15 min TTL, memory-only (a restart drops pending gates; a
+stale tab cannot fire); (4) HALO IS NEVER A TARGET -- loopback doors
+refused in the client; halo's router stays the portal's own migration
+lane. New app/core/meshllama.py (offload/release/tracked; state at
+$MESH_DIR/offloads.json; failures UN-ADMIT: a failed apply releases
+the fresh lease immediately -- admission is never stranded).
+meshd 0.3.4: mesh_router_offload verb + forge_mcp_call helper (JSON-
+RPC envelope parse). Kit forge_mcp.py: forge_router_offload(+_revert).
+Rust law banked: std MutexGuard dtors run at SCOPE END, not at
+drop(g) -- a guard held across an await kills the Send future
+(#[tool] futures must be Send): scope guards in blocks. /place: Offload
+button per router card, confirm banner, held-offloads panel with lease
+clock ('expired says so'; renewal = re-offload by law). Bench #49 =
+the forge's E2E task + asked measurement (flint -ngl 99 t/s vs CPU
+135.3 record; yield-physics confirmation). 9 tests; spec gained the
+state-agnostic 'offload' law line. UI-RUNNER LAW learned the hard way:
+the sweep drives listInteractables, which skipped FORM (driven via its
+submit button) but NOT input[type=hidden] -- the gate banner's
+nonce/payload inputs were flagged 'dead control [select-case]'
+(deterministic in the FULL suite, invisible alone: the shared sandbox
+server carried the gate banner onto the later [place] load). Runner
+fixed: hidden inputs are form CARRIER data, no human drives them, the
+sweep skips them. Flake protocol banked: 'passes alone, fails in
+suite' -> reproduce with the full run and read the failures block;
+isolation reruns teach nothing. DEPLOY LAW re-proven: install.sh ships
+git HEAD, not the working tree -- a pre-commit deploy rendered a
+zero-surface page; commit first, deploy second.
+
+**6.14.1zzzc -- the capacity columns: RAM, first-token, measured gates**
+Owner asked what the place page cannot see: system RAM (ComfyUI and CPU
+lanes make it a real constraint) and time-to-first-answer. meshd 0.3.5 cards
+carry ram_gb_min, weights/kv from the GGUF header, warm/cold first-token
+estimates, [warm, cold] timeout buffers, and a once-only new-model flag;
+/place renders ram-min, first-token rows, new-badges, and the offload gate
+now asks the MEASURED resident size (weights+KV) instead of a 2 GB guess.
+The header lane caught the portal's own file_type table: llama.cpp writes
+the ggml.h llama_ftype enum (Q8_0=7, Q5_K_M=17), not the gguf-py "spec"
+numbering - 27/27 tagged models on this box agree with the fixed table and
+zero agreed with the old one, so /models quant columns stopped lying and
+the conflict-note tests were re-armed at the true ids (suite green).
+Incident law banked the same day (see MESH 25n): a raw /models/load probe
+on the owner's router evicted the running model and it did NOT self-restore
+- the owner re-loaded it by hand. The portal's own actor lane (meshllama)
+kept its loopback-refusal law and was not the culprit; kit bench scripts
+now refuse while any model is loaded and restore the pre-bench load at the
+end. The bench lane is
+ON-DEMAND (load+warm chat+dd), merges into bench.json, and cards flip to
+"measured" - the halo sweep awaits an idle router by the owner's word.
+
+**6.14.1zzzd -- meshmatch: the owner's equivalence rubric, deterministic**
+The gateway's matching brain, as a pure module over the meshplace bundle
+(the bundle IS the synchronized master list; no new sync lane needed).
+Rank chain exactly per owner: exact stem match -> context window ->
+params (bias bigger; MoE by ACTIVE params) -> weights bytes (bias bigger;
+quant names NEVER score, bytes are physics) -> node fit -> feature tags
+only on ties (efficient_thinking/roleplay/code/moe/vision/family). Every
+row explains itself (`why` strings), every drop states its filter.
+params_est from header geometry is coarse across architectures and fair
+within one - labeled as such, the owner's "reasonable coarse measure".
+13 tests pin the ordering laws (bias, tie-break order, MoE active, stated
+drops). Proven live against halo's 22 real cards: exact match lands,
+ctx-filtered drops print their reasons, the 27B-class quants tie on
+params and rank by size with the bigger-bias.
+
+**6.14.1zzze -- /llm gateway: the portal proxies placed traffic (P2)**
+OpenAI-style read-path proxy: chat completions + model list, resolved
+through meshmatch over the live bundle and forwarded to the best router.
+Failover only BEFORE the first byte (never mid-stream replay); placement
+visible per request (X-AIPP-Place / X-AIPP-Attempts); gateway token lane
+(0600 file, minted once) beside the session cookie; loopback router_urls
+on remote doors rewritten to the door host (meshd now publishes
+router_url). The gateway NEVER loads/unloads/reconfigures routers --
+mutation stays the owner's lane. 11 tests in tests/test_meshllm.py pin
+the auth lanes, failover honesty, header visibility and the twin rule
+(loaded exact copy beats a cold twin). meshplace passes router_url
+through to bundle nodes.
+
+**6.14.1zzzf -- mesh provider apply: opencode rides the gateway**
+POST /api/agents/mesh -> agentconfig.mesh_sync writes the `mesh`
+opencode provider entry: baseURL <portal>/llm/v1, apiKey = the GATEWAY
+token (never the router key), models = auto + mesh ids, posture per
+the sync lane's vocabulary. Merge law: _merge_top replaces ONLY its
+own provider keys - the operator's router provider, mcp block, and
+default model survive untouched (mesh/auto is an entry they choose in
+the picker, never a silent move). _store now writes harness configs
+0600 (they carry keys). mesh_sync is idempotent (second apply =
+changed:false). Read-path law carried to the harness: opencode riding
+mesh/auto cannot load, unload, or reconfigure a router. 23 tests.
+
+**6.14.1zzzg -- mesh apply reaches the harness host homes**
+The owner's lesson: 'open in opencode' shows what the SEEDED host
+directory holds (OPENCODE_CONFIG_DIR=state/harness/host-4096) - the
+terminal XDG config is a different reader. mesh_sync now applies to
+mesh_targets(): the XDG home + OPENCODE_CONFIG_DIR when visible +
+every seeded state/harness/host-*/opencode.json (unseeded dirs are
+not readers, never fabricated). The host config survives the seed
+(seed rewrites plugins + injects portal-memory mcp, preserves
+providers/model). 24 tests. Note: restarting ai-harness disconnects
+the live agent session - the agent runs on its own host.

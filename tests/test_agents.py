@@ -218,7 +218,7 @@ def test_a_remote_write_lands_quarantined_and_the_answer_says_so(mesh_db):
 
 
 def test_the_mesh_verbs_are_gated_and_honest():
-    """The Health page's Promote publishes (additive); Reject needs confirm
+    """The Workroom page's Publish promotes (additive); Reject needs confirm
     like every delete; a ghost id is a 404, not a 200. Runs against the
     suite's shared base (the endpoints' threads see it, not a fixture conn)
     and removes every row it creates."""

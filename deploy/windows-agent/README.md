@@ -18,7 +18,7 @@ that declaration — provider name `llamarouter`, `@ai-sdk/openai-compatible`,
 that coexist with the portal; the 84 GB resident model is deliberately
 absent, see below). The Desktop app and the TUI read the same config.
 
-## Setup on RainbowBlock.local
+## Setup on RainbowBlock.home.lan
 
 1. **CLI** (the Desktop app is beta; the TUI shares its config and is the
    best-tested path with custom providers):
@@ -78,7 +78,7 @@ key, and the first one to be able to skip lessons already paid for.
 
 1. On the **Halo box**, issue an identity for this one:
    ```bash
-   python3 tools/issue_agent_token.py rainbowblock-forge --machine RainbowBlock.local
+   python3 tools/issue_agent_token.py rainbowblock-forge --machine RainbowBlock.home.lan
    ```
    The token is printed **once** (the portal stores its hash); the command
    prints the `mcp` block ready to paste, token included.

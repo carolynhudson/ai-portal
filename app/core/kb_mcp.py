@@ -123,6 +123,25 @@ TOOLS = [
             "thread": {"type": "integer", "description": "id of the post being answered (optional)"}},
             "required": ["bench", "kind", "text"]},
     },
+    {
+        "name": "mesh_services",
+        "description": "Enumerate the mesh for an authenticated device: hub nodes, "
+                       "meshd service cards per door, hub-visible secret records "
+                       "(names only, never values), and which records mesh_fetch "
+                       "may serve (the owner's allowlist). Discovery only — grants "
+                       "are the portal owner's act.",
+        "inputSchema": {"type": "object", "properties": {}, "required": []},
+    },
+    {
+        "name": "mesh_fetch",
+        "description": "Retrieve one hub record by name — only records the portal "
+                       "owner has allowlisted (mesh_services reports the list). "
+                       "Issuing credentials is never a mesh tool; ask the owner.",
+        "inputSchema": {"type": "object", "properties": {
+            "name": {"type": "string",
+                     "description": "the hub record name, e.g. 'agent-token-rainbowblock-audio'"}},
+            "required": ["name"]},
+    },
 ]
 
 
@@ -209,8 +228,8 @@ def call_tool(name: str, args: dict, actor: str = "portal") -> dict:
             _embed_row(row)
         if quarantined:
             row["note"] = ("recorded as PENDING: mesh writes are quarantined until the "
-                           "portal owner promotes them (Health page, Mesh section). "
-                           "Searches find it meanwhile, flagged with its status.")
+                           "portal owner promotes them (Workroom page, Agent "
+                           "facts for the knowledge base). Searches find it meanwhile, flagged with its status.")
         return _result(row)
     if name == "memory_search":
         return _result(_hybrid_search(str(args.get("query") or ""),
@@ -256,6 +275,11 @@ def call_tool(name: str, args: dict, actor: str = "portal") -> dict:
                            "portal owner promotes them (Workroom page). Searches find "
                            "it meanwhile, flagged with its status.")
         return _result(row)
+    if name in ("mesh_services", "mesh_fetch"):
+        from . import meshsvc  # lazy: mesh deps stay off the stdio server's import path
+        if name == "mesh_services":
+            return _result(meshsvc.services(actor=actor))
+        return _result(meshsvc.fetch(str(args.get("name") or ""), actor=actor))
     raise LookupError(f"unknown tool: {name}")
 
 

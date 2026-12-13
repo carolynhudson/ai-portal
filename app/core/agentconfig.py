@@ -175,6 +175,9 @@ def _store(path: Path, data: dict[str, Any]) -> bool:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".tmp")
     tmp.write_text(new, encoding="utf-8")
+    # harness configs carry keys (the mesh provider entry holds the
+    # gateway token): owner-read-only, always
+    os.chmod(tmp, 0o600)
     tmp.replace(path)
     return True
 
@@ -266,6 +269,100 @@ def opencode_config(port: int, ids: Sequence[str], posture: str = "project",
     return cfg
 
 
+def mesh_config(gateway_base: str, token: str, ids: Sequence[str],
+                posture: str = "project",
+                mcp: dict[str, Any] | None = None) -> dict[str, Any]:
+    """The MESH provider entry: opencode pointed at the portal's /llm
+    gateway instead of one router. 'auto' asks the rubric to place the
+    session; an exact mesh model id finds its copies (stickiness applies).
+    Read-path only -- the gateway cannot load, unload, or reconfigure.
+    The token is the gateway token (0600 file), never a router key."""
+    cfg: dict[str, Any] = {
+        "$schema": "https://opencode.ai/config.json",
+        "provider": {
+            "mesh": {
+                "npm": "@ai-sdk/openai-compatible",
+                "name": "AI mesh gateway",
+                "options": {"baseURL": gateway_base.rstrip("/") + "/v1",
+                            "apiKey": token},
+                "models": {i: {"name": i, "limit": {"context": 8192,
+                                                    "output": 2048}}
+                           for i in ids},
+            }
+        },
+        "permission": POSTURES[posture],
+        "compaction": COMPACT,
+    }
+    if ids:
+        cfg["model"] = "mesh/auto"
+    if mcp:
+        cfg["mcp"] = mcp
+    return cfg
+
+
+def mesh_targets() -> list[Path]:
+    """Every opencode config home this box reads: the terminal one, plus
+    every portal-managed harness host home (state/harness/host-*), plus
+    OPENCODE_CONFIG_DIR when the process can see it. The harness host
+    sees EXACTLY its seeded directory - applying the mesh provider to
+    the XDG config alone never reaches the 'open in opencode' page."""
+    from . import paths
+    out = [_default_dirs()[1]]
+    env = (os.environ.get("OPENCODE_CONFIG_DIR") or "").strip()
+    if env:
+        p = Path(env)
+        if p not in out:
+            out.append(p)
+    hosts = paths.STATE / "harness"
+    if hosts.is_dir():
+        out += sorted(d for d in hosts.glob("host-*") if (d / "opencode.json").exists())
+    return out
+
+
+def mesh_sync(oc_dir: Path | None = None, base_url: str | None = None,
+              posture: str = "project", ids: Sequence[str] | None = None) -> dict[str, Any]:
+    """Point opencode at the MESH GATEWAY: writes the 'mesh' provider
+    entry (baseURL <portal>/llm/v1, gateway token as apiKey, models =
+    auto + every mesh id). The operator's router provider, mcp block,
+    and default model all survive (_merge_top replaces only 'mesh').
+    Read-path law: opencode riding the gateway can never load, unload,
+    or reconfigure a router - mutation stays the owner's lane.
+    Applies to EVERY config home the box reads (mesh_targets): terminal
+    opencode AND the portal-managed harness hosts."""
+    if posture not in POSTURES:
+        return {"ok": False, "error": f"unknown posture {posture!r}; the choices are {', '.join(POSTURE_CHOICES)}"}
+    from . import meshllm  # lazy: agentconfig stays light for the read lanes
+    if not base_url:
+        base_url = f"http://127.0.0.1:{_portal_port()}/llm"
+    model_ids = list(ids or [])
+    if "auto" not in model_ids:
+        model_ids.insert(0, "auto")
+    dirs = [oc_dir] if oc_dir else mesh_targets()
+    written: list[dict[str, Any]] = []
+    for d in dirs:
+        oc_path = d / "opencode.json"
+        # a harness home that was never seeded is not a reader: don't
+        # fabricate configs for hosts that do not exist
+        if d != _default_dirs()[1] and not (d / "opencode.json").exists():
+            continue
+        existing, err = _load(oc_path)
+        if err:
+            return {"ok": False, "error": err}
+        generated = mesh_config(base_url, meshllm.gateway_token(), model_ids, posture)
+        changed = _store(oc_path, _merge_top(existing or {}, generated))
+        written.append({"path": str(oc_path), "changed": changed})
+    return {"ok": True, "baseURL": base_url,
+            "targets": written,
+            "opencode": {"path": (written[0]["path"] if written else ""),
+                         "changed": any(w["changed"] for w in written),
+                         "models": len(model_ids), "posture": posture}}
+
+
+def _portal_port() -> int:
+    from . import serviceconf
+    return int(serviceconf.base_url("portal", default_port=8090).rsplit(":", 1)[-1])
+
+
 def merge(existing: dict[str, Any], generated: dict[str, Any], provider: str) -> dict[str, Any]:
     """Replace only our provider; everything the operator put there survives."""
     out = dict(existing)
@@ -287,7 +384,7 @@ def _merge_top(existing: dict[str, Any], generated: dict[str, Any]) -> dict[str,
     for key, value in generated.items():
         if key == "provider":
             providers = dict(out.get("provider") or {})
-            providers[OC_PROVIDER] = value[OC_PROVIDER]
+            providers.update(value)  # only OUR provider keys are replaced
             out["provider"] = providers
         elif key == "model" and out.get("model"):
             continue

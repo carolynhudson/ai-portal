@@ -67,6 +67,6 @@
   "verify": {
     "endpoint": "http://127.0.0.1:8188",
     "probe": "GET /system_stats",
-    "from_halo": "curl -s http://rainbowblock.home.lan:8188/system_stats"
+    "from_halo": "curl -s http://RainbowBlock.home.lan:8188/system_stats"
   }
 }

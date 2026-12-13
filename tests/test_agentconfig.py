@@ -64,6 +64,24 @@ def test_the_pi_config_is_the_shape_pi_accepted_on_this_box():
     assert [m["id"] for m in entry["models"]] == IDS
 
 
+def test_mesh_config_points_at_the_gateway_with_the_gateway_token():
+    cfg = agentconfig.mesh_config("http://127.0.0.1:8090/llm", "gw-token-9",
+                                  IDS, "project")
+    entry = cfg["provider"]["mesh"]
+    assert entry["npm"] == "@ai-sdk/openai-compatible"
+    assert entry["options"]["baseURL"] == "http://127.0.0.1:8090/llm/v1"
+    assert entry["options"]["apiKey"] == "gw-token-9"
+    assert "auto" in dict.fromkeys(["auto"] + IDS)  # ids ride through
+    assert cfg["model"] == "mesh/auto"
+    # merging keeps the operator's router provider AND replaces only mesh
+    existing = {"provider": {agentconfig.OC_PROVIDER: {"keep": True},
+                             "mesh": {"stale": True}}, "model": "llama.cpp/X"}
+    out = agentconfig._merge_top(existing, cfg)
+    assert out["provider"][agentconfig.OC_PROVIDER] == {"keep": True}
+    assert out["provider"]["mesh"] is entry
+    assert out["model"] == "llama.cpp/X", "the operator's default model stays"
+
+
 def test_the_opencode_config_is_the_shape_opencode_connected_with():
     cfg = agentconfig.opencode_config(8080, IDS, "project")
     entry = cfg["provider"][agentconfig.OC_PROVIDER]
@@ -304,6 +322,78 @@ def test_the_status_endpoint_answers_the_page():
         assert key in d["pi"] and key in d["opencode"], key
     for key in ("path", "present", "entry", "key_set"):
         assert key in d["auth"], key
+
+
+def test_mesh_sync_writes_only_the_mesh_provider_and_keeps_the_operator(tmp_path, monkeypatch):
+    oc_dir = tmp_path / "opencode"
+    oc_dir.mkdir()
+    (oc_dir / "opencode.json").write_text(json.dumps({
+        "provider": {agentconfig.OC_PROVIDER: {"keep": True}},
+        "model": "llama.cpp/Swift-Flash-Next-IQ3_S",
+        "mcp": {"forge": {"keep": True}},
+    }), encoding="utf-8")
+    monkeypatch.setenv("AIPP_LLM_GATEWAY_TOKEN", "gw-token-mesh-sync")
+    out = agentconfig.mesh_sync(oc_dir=oc_dir, base_url="http://127.0.0.1:8090/llm",
+                                ids=["Swift-Flash-Next-IQ3_S"])
+    assert out["ok"] and out["opencode"]["changed"]
+    data = json.loads((oc_dir / "opencode.json").read_text(encoding="utf-8"))
+    assert data["provider"][agentconfig.OC_PROVIDER] == {"keep": True}, "router provider survives"
+    assert data["mcp"] == {"forge": {"keep": True}}, "the operator's mcp block survives"
+    assert data["model"] == "llama.cpp/Swift-Flash-Next-IQ3_S", "default model NEVER moves"
+    mesh = data["provider"]["mesh"]
+    assert mesh["options"]["apiKey"] == "gw-token-mesh-sync", "gateway token rides, router key never"
+    assert "auto" in mesh["models"]
+    # the config file holds a secret: owner-read-only
+    assert (oc_dir / "opencode.json").stat().st_mode & 0o077 == 0
+    # idempotent: a second apply changes nothing
+    assert agentconfig.mesh_sync(oc_dir=oc_dir, base_url="http://127.0.0.1:8090/llm",
+                                 ids=["Swift-Flash-Next-IQ3_S"])["opencode"]["changed"] is False
+
+
+def test_mesh_sync_refuses_unknown_posture(tmp_path):
+    out = agentconfig.mesh_sync(oc_dir=tmp_path, posture="yolo")
+    assert not out["ok"] and "posture" in out["error"]
+
+
+def test_mesh_sync_reaches_the_harness_host_homes(tmp_path, monkeypatch):
+    # the 'open in opencode' lesson: the host reads its SEEDED directory,
+    # not the XDG one - apply must reach every reader
+    from app.core import paths
+    hosts = tmp_path / "state" / "harness"
+    (hosts / "host-4096").mkdir(parents=True)
+    (hosts / "host-4096" / "opencode.json").write_text(json.dumps({
+        "provider": {"llamacpp": {"keep": True}},
+        "model": "llamacpp/ukisai/Swift",
+        "mcp": {"portal-memory": {"keep": True}},
+    }), encoding="utf-8")
+    (hosts / "host-1234").mkdir()  # never seeded: not a reader
+    monkeypatch.setattr(paths, "STATE", tmp_path / "state")
+    monkeypatch.setenv("AIPP_LLM_GATEWAY_TOKEN", "gw-token-hosts")
+    out = agentconfig.mesh_sync(oc_dir=None, base_url="http://127.0.0.1:8090/llm")
+    assert out["ok"]
+    paths_written = [w["path"] for w in out["targets"]]
+    assert str(hosts / "host-4096" / "opencode.json") in paths_written
+    assert not (hosts / "host-1234" / "opencode.json").exists()
+    data = json.loads((hosts / "host-4096" / "opencode.json").read_text(encoding="utf-8"))
+    assert data["provider"]["llamacpp"] == {"keep": True}
+    assert data["mcp"] == {"portal-memory": {"keep": True}}
+    assert data["model"] == "llamacpp/ukisai/Swift"
+    assert "mesh" in data["provider"] and "auto" in data["provider"]["mesh"]["models"]
+
+
+def test_mesh_route_requires_auth_and_writes_on_apply():
+    from app.core import config as cfg
+    from fastapi.testclient import TestClient
+    from app.main import app
+    anon = TestClient(app)
+    r = anon.post("/api/agents/mesh", json={}, follow_redirects=False)
+    assert r.status_code == 401, "unauthenticated"
+    c = _client()
+    r = c.post("/api/agents/mesh", json={"posture": "yolo"})
+    assert r.status_code == 409 and "posture" in r.json()["detail"]
+    r = c.post("/api/agents/mesh", json={})
+    assert r.status_code == 200, r.text
+    assert r.json()["ok"] and "opencode" in r.json()["opencode"]["path"]
 
 
 def test_the_write_endpoint_requires_auth():

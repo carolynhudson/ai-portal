@@ -224,7 +224,7 @@ fn main() {
 }
 
 fn cmd_enroll(args: &[String]) -> Result<(), String> {
-    let name = arg(args, "--name").ok_or("usage: meshctl enroll --name N [--mint-via meshops@pihole.local --ssh-key KEY | --cert-file C --key-file K | --token T --ca-url URL --root ROOT] --root-ca FILE")?;
+    let name = arg(args, "--name").ok_or("usage: meshctl enroll --name N [--mint-via meshops@pihole.home.lan --ssh-key KEY | --cert-file C --key-file K | --token T --ca-url URL --root ROOT] --root-ca FILE")?;
     if !meshhub::valid_name(&name) {
         return Err("bad node name (lowercase, digits, . - _)".into());
     }

@@ -1017,3 +1017,267 @@ interface groups are permanent; only the 2601:602:57f:ee84 prefix can
 change -> repair is mechanical. LAW: NEVER put SLAAC temp addresses in
 any config/registry/UI -- they rotate; use EUI-64 (stable), link-local
 fe80 (prefix-proof, what radvd RDNSS uses), names, or v4 statics.
+
+**25k — forge wave validated (bench #43-#48).** The forge landed a
+full node-generation in one night, portal-validated: (1) SELF-HEAL
+DONE -- expired leaf healed from the staged bundle; mesh_selfheal.ps1
+wired at launch (6 h floor, refuses stale bundle notAfter<1 h, enrolls
+from TEMP copies, purges); Windows laws banked: file-copy !=
+registration (fingerprint keys the hub), enroll source != destination,
+X509Certificate2 keeps a handle (.Dispose() before Move-Item). (2)
+WINDOWS NODE KIT in-tree: mesh/nodes/windows-forge/ (75 files:
+install/verify/launchers/autostart/firewall/selfheal/tools) +
+docs/NODE_WINDOWS.md = bare Windows -> verified mesh node. (3) llama.cpp
+UPDATED on the node via the build law (9581154, build 50): GPU lane
+IMPROVED (qwen3-4b tg128 135.3 t/s), CPU lane ~5% REGRESSION recorded
+not waved away (flint 18.14). (4) MESHD 0.3.1/0.3.2: cross-node
+version sync (healthz 'llama' block: printed_version/sha/cuda_arch,
+no file = no claim) + PACK LAW (owner picked (b)): pack=null while
+mesh/contracts/ is plan-only; probe step 13b FAILS any card claiming
+a pack that does not exist -- honesty enforced by kit, not intent.
+(5) #46 retraction: verify_forge gate bug (installer/verifier resolved
+model_files.json rows differently; healthy node failed its own gate)
+-- LAW: a gate FAIL is a hypothesis, check the artifact + read the
+gate's own resolution rule; installer and verifier must resolve rows
+identically (typed folder or dest). 1.3 GB duplicates left in place
+pending owner's word. PORTAL HALF LIVE (2f624bc): /mesh renders the
+node-recorded llama build; drift warning withheld (halo exposes no
+/version -- one-sided comparison is not a truth). Cargo.lock law
+answered: binary crates COMMIT their lock (reproducible kit builds).
+
+**25l -- Linux nodes live; halo joins as a node; ONE-code node
+controller law.** Owner asked for meshd + image-forge kits for Linux
+subordinates (Ubuntu-compatible; a Pi5-with-AI-co-processor named as
+the future example) and reiterated the architecture rule: the portal's
+node controller SHOULD be the same code as a subordinate's, config
+only -- a fork is acceptable only if security demands it. VERDICT: no
+fork needed. meshd runs on halo as THE SAME BINARY the forge runs
+(0.3.3, same tree, built clean on x86_64-linux -- which also closes
+the forge's long-unverified cross-compile claim; Cargo.lock now
+committed per law). Linux port is env over forge defaults
+(MESHD_ROOT/MESHCTL/NODE_NAME/ROUTER_URL/MCP_URL/SERVICES_FILE/
+LEASES_FILE), cross-platform path joins (backslash joins broke
+Linux), ss -ltnp listener probe, kill -KILL, bash launchers; Windows
+behavior untouched (defaults byte-identical). Five hardcoded
+rainbowblock card sites found by wire (halo's /place rows rendered as
+'rainbowblock' until node_name() covered every site). THE PORTAL'S
+SPECIALNESS IS NOT IN MESHD: it is hub-side (meshctl + mTLS identity,
+ACL'd secret grants -- github-pat rides to halo alone), portal-side
+code (app/core/*), and the deny-list (DENY_STOP gains 'portal': a
+mesh command can never stop the brain riding the box). KIT:
+mesh/nodes/linux/ (install / systemd-user register / selfheal port of
+mesh_selfheal.ps1 (temp-copy enroll, stale-bundle refusal, roles) /
+verify / observation-only services template (Pi-hole pair nodes:
+launcher-less rows ONLY, Pi-hole safety law) / llama_version.sh
+(release-dir match; never reads the build repo)) and
+mesh/nodes/linux-forge/ (lane-detect installer + start_comfy.sh with
+the OWNER RAM LAW IN CODE: refuses <24 GiB available, refuses while
+llama-server RSS > 4 GiB -- witnessed live: 26 GiB router resident ->
+REFUSED; gates never unload, never kill: unloading = owner migration
+lane). HALO IS A MESH NODE: ~/forge layout, systemd user meshd, llama
+record b12359 gfx1151 (release-dir-match + lspci-strix, source
+disclosed), /healthz + MCP door live, /place = 44 cards / 2 doors,
+halo's 22 router cards state 'catalog', no image cards (no forge-mcp
+= honest, not fake-idle). MESHD_BIND LAW: meshd CLI default stays
+0.0.0.0 (forge: LAN door + firewall gate) but the LINUX KIT writes
+127.0.0.1 -- halo has no host firewall, and 0.0.0.0:8092 was
+witnessed open on halo the same session it joined; closed before this
+journal ran. LAN exposure on a Linux node = opt-in + firewall gate to
+the portal IP. systemd laws banked: ExecStart expands plain ${VAR}
+from EnvironmentFile but NOT bash-style ${VAR:-default}; a kit
+heredoc template must escape \${VAR} to survive generation (unescaped
++ set -u killed the generator live). Kit register fixes proven:
+status-server subcommand, logs dir pre-created (209/STDOUT), escaped
+bind. cert self-heal witnessed unattended: 23 h left at verify (was
+3 h the evening before -- the nightly mint lane carried halo). ONE
+llama api key audit lane: hub secret 'llama-api-key' (recipients
+halo,forge; source shredded) + llamakey.bundle() probes every mesh
+router with/without the key (guarded / open / guarded-mismatch /
+down); LIVE TRUTH: halo :8080 OPEN (unguarded), forge :8082
+guarded-mismatch (the ONE-token guards it today). READ-ONLY by law:
+setting the key restarts a router = model swap = owner lane; the SET
+verb rides meshd's confirm-gated path (bench ask).
+
+**25m -- VRAM offload lane (meshd 0.3.4): admission is the ledger.**
+Owner GO made the portal a placement ACTOR: small models get -ngl 99
+on the forge, paid through the forge's OWN lease ledger. The verb
+mesh_router_offload lives on meshd (the node's door): apply REQUIRES a
+live vram lease (wire-proven refusals on halo: RAM-only lease, dead
+lease), forwards the node-local forge-mcp (kit: presets.ini -ngl
+patch, timestamped .bak, warm ping, measured). Presets stay -ngl 0 by
+law; release reverts; GPU weights free at the router's idle-sleep /
+model switch -- never a forced unload (owner migration law), and halo
+is never a target (loopback doors refused by the portal client; halo's
+router = the portal's own lane). Bench #49 carries the forge's E2E
+task + the asked measurement (flint offloaded t/s vs the CPU 135.3
+record, yield-physics coexistence proof). The confirm-gate is the
+portal's (two-phase, nonce, zero JS) -- see PORTAL_PLAN 6.14.1zzzb.
+
+**25n -- capacity cards + the bench lane (meshd 0.3.5, owner 2026-11-17).**
+The llama adapter now reports what memory management needs. Every
+llm-router card carries: weights_bytes, kv_bytes priced at native context
+from the GGUF header, requires.ram_gb_min (weights+KV+margin -- CPU offloads
+make system RAM a first-class placement constraint, which is also why
+image-forge cards gained per-contract ram floors), first-token warm/cold
+estimates, and limits.timeout_s [warm, cold] under the generous buffer law
+(x2.5 + floors 30 s / 300 s). All read-side at caps(): the metadata head
+(<= 16 MiB) parsed once, cached by size/mtime -- startup-cost law: no model
+loads, no boot burden. New models flag `new: true` once (models_seen.json
+baseline; the first run after install is silent).
+The header lane earned its keep with three proofs: the gguf-py "spec"
+file_type table matches ZERO of the 27 tagged models here (llama.cpp writes
+the ggml.h llama_ftype enum: Q8_0=7, Q5_K_M=17 -- the portal's table now
+agrees, and /models quant columns stopped lying); HF transformers writers
+emit 8-byte-ALIGNED KV sections and big-endian files (quality-picked walks:
+architecture-as-string first, count on ties); a 1 MiB window truncates
+mid-vocab (file_type lives AFTER the 262k-token array in HF files).
+The bench lane: llama_bench.sh (Linux kit) / llama_bench.ps1 (forge kit) --
+ON-DEMAND only, never a timer, one model at a time; times the router's own
+/models/load + a warm request (timings=1) and dd disk speed into bench.json;
+cards flip to time.src "measured". Failed measurements keep the previous
+row. **BUSY-ROUTER LAW** (incident, self-reported: a load probe evicted the
+owner's running model mid-session, and the router did NOT self-restore -
+the OWNER re-loaded it by hand from the WebUI. Owner-witnessed: a
+max_instances=1 router never brings back what it evicted). The bench now
+REFUSES while any model is loaded (MESHD_BENCH_ALLOW_SWAP=1 escape) and
+RESTORES the pre-bench loaded models at the end: leave the router as you
+found it.
+Halo's 22 cards: computed lane LIVE and wire-proven; the measured sweep
+awaits an idle router (owner's call) and the forge's via bench #49's kit
+deploy. mesh.place gained the ram-min column, first-token rows, new-badges,
+and offload gates now ask the MEASURED resident size (weights+KV), not 2 GB.
+
+**25o -- the model-equivalence rubric (meshmatch, owner design 2026-11-17/18).**
+The owner set the matching law; app/core/meshmatch.py turns it into a
+deterministic, explainable ranking. Order, exactly as specified: (1) EXACT
+model match -- stem-normalized, quant/maker noise (-Q5_K_M, -MTP, -HF)
+stripped so path and name variants agree; (2) context window FILTER (a
+candidate must reach the request ctx); (3) parameter count as the smartness
+proxy, closest wins with a BIAS toward bigger (10% over costs half of 10%
+under) -- MoE scored on ACTIVE parameters (expert_used_count: what the
+request pays for in latency); (4) combined file size as the second chain --
+quant names NEVER enter the rubric (maker marketing; bytes are physics,
+owner law), same bigger-bias; (5) FIT: bigger that fits beats bigger that
+does not -- weights+KV at request ctx vs node free RAM; (6) feature tags
+LAST, only to break size ties: family, moe, vision, quant, and the
+tuning tags the owner named (thinkingcap/swift/mtp -> efficient_thinking;
+roleplay/humanlike/stheno -> roleplay; coder -> code...). Every ranking
+row carries its `why` strings and every drop carries its stated filter
+reason: visible policy, same law as the pref column.
+params_est is header geometry -> coarse scale (attention + SwiGLU FFN per
+layer + MoE experts + embeddings), labeled params_src=header-geometry:
+fair WITHIN an architecture, coarse ACROSS (Qwen3.8-27B prices ~21.6B
+because its hybrid-attention geometry differs from the classic formula -
+the honesty the owner asked for: "a reasonable coarse measure"). 17 of
+halo's 22 cards price today (shard/multi-file rows are the gap).
+meshd's card meta gained the geometry keys (vocab_size, expert_count,
+expert_used_count, key/value lengths, context_length) and the vocab
+insight: the skipped 262k-token array's LENGTH is the vocab size - same
+derivation as the portal's modelmeta. 13 portal rubric tests + 10 meshd
+tests pin the law. The master list IS the meshplace bundle (30 s TTL
+poll): the portal already keeps the synchronized inventory; the gateway
+lane (P2) consumes meshmatch.rank over it.
+
+**25q -- P2 gateway LIVE: /llm, the read-path placement proxy (2026-11-18).**
+The portal now answers OpenAI-style traffic: `POST /llm/v1/chat/completions`
+and `GET /llm/v1/models`. Per request it resolves over the live bundle
+(30 s door poll = master inventory), ranks with meshmatch, forwards to the
+best router, and **fails over strictly before the first response byte** --
+once bytes stream the call is committed (a half-stream replayed elsewhere
+would lie). meshd 0.3.5 publishes `router_url` in caps; the gateway
+rewrites a loopback router on a REMOTE door to that door's host (meshd
+reports its local view; halo's stays loopback). Auth: portal cookie OR
+Bearer gateway token, minted once at state/portal/llm_gateway_token.txt
+(0600, `AIPP_LLM_GATEWAY_TOKEN` override, revoke = delete the file).
+Laws enforced: READ PATH ONLY -- the gateway never loads, unloads, or
+reconfigures anything (mutation stays owner lane + confirm-gated verbs,
+so pointing opencode at /llm opens no new mutation surface); placement
+is VISIBLE per request (X-AIPP-Place, X-AIPP-Attempts name who answered,
+why, and every peer tried). Rubric grew with it: exact-model twins rank
+the LOADED copy first (stickiness is swap-cost honesty), and ranked rows
+carry router_url through. 11 gateway tests + 18 rubric tests; suite
+green. Point opencode at http://halo:8090/llm/v1 with model "auto" (or
+any mesh id) and the mesh starts choosing FOR you -- read-path only.
+Glue that landed with it: `meshllm.failover_request(bundle, model)`
+builds the rubric request FROM the source card (ctx floor, params,
+cliff ratio 0.75, tags -- derived, stated, never guessed), and
+`agentconfig.mesh_config` writes the `mesh` opencode provider entry
+(baseURL .../llm/v1, gateway token as apiKey, model mesh/auto);
+_merge_top now replaces only its own provider keys, so the operator's
+router provider and default model survive. 12 gateway + 20 agentconfig
+tests. LIVE-PROVEN on halo: model="auto" -> X-AIPP-Place
+halo/Swift-Flash-Next-IQ3_S, why ["loaded: auto lands on what is up"],
+result 200, answer "mesh-online" (max_tokens=24 spent entirely on
+reasoning_content - the gateway relays thinking models faithfully).
+
+**25p -- rubric laws from the owner's second pass (meshmatch, 2026-11-18).**
+Four refinements, each a stated law in code:
+- **Capability cliff floor** (min_params_ratio): a model far below the
+  source's params is DROPPED, not ranked last -- 9B under a 27B request
+  is a cliff. The ratio is the caller's (the failover profile sets it).
+- **Task latency cap** (max_active_b; task="fim" defaults to 30B active):
+  the 120B answers brilliantly and is useless for autocomplete, eating
+  the RAM the IDE and its builds need. MoEs survive caps by their ACTIVE
+  params (120B-A12B is a latency-12B machine -- the physics, not the label).
+- **Stickiness** (prefer_loaded): a loaded CLOSE fit beats a "better"
+  cold fit, bonus SCALED by load time -- a 27B's minutes justify more
+  than a 2B's seconds; a loaded far miss still loses to a good cold fit.
+  Exact match still wins outright.
+- **Failover ctx law made explicit in code**: the ctx floor IS the
+  source's context -- a smaller window cannot take the session over,
+  the transfer can fail outright mid-context.
+Live demo on halo's 22 cards: a 262144-ctx failover request drops 16
+candidates with stated reasons (ctx/fit), the ThinkingCap family tops
+the list on the efficient_thinking tag tie-break, and equal-params
+quants rank by size with the bigger bias. The demo also caught a real
+bug: /v1/models reports load state at **status.value**, not a "state"
+key -- meshd cards said "catalog" for everything, stickiness was flying
+blind. Fixed (11 Rust tests): halo's card face now shows
+Swift-Flash-Next-IQ3_S "loaded" and the rest "unloaded", honestly.
+
+## §26 -- CAX80 hardening notes (owner 2026-11-17: bounded research, analysis only)
+
+Owner asked what the gateway (NETGEAR Nighthawk **CAX80**, AX6000 Wi-Fi 6
+cable modem+router) can do for protection/optimization, explicitly
+deprioritized: no active network problem blocks this project, and the
+Pi-hole pair is NOT multi-adapter, so it cannot act as a barrier that
+routes between the CAX80 and the LAN. Notes, no box changes; every CAX80
+edit stays owner-applied (standing law).
+
+What the research says (Netgear community + manual + field writeups):
+
+1. **Bridge mode exists and is NOT for us.** Advanced > Router Mode (Off)
+   turns the CAX80 into a plain modem; in modem-only mode it serves ONE
+   downstream device and its LAN switching/Wi-Fi go dark. With no
+   multi-homed router to slot in (pair is single-arm), bridging strands
+   the LAN. Endgame stays as analyzed: a self-owned router (Pi pair
+   candidate) BEHIND a bridged CAX80 -- one day, by the owner's hand.
+2. **The protective wins are toggle-level and keepable:**
+   - IPv4 firewall + DoS/port-scan protection: ON (verify once; the
+     manual warns these can be disabled -- they should not be).
+   - Respond to ping on Internet port: OFF (stealth).
+   - DMZ server: OFF (nothing should be exposed; we host via tailnet
+     in the mesh endgame, never via DMZ).
+   - SIP ALG: OFF if no VoIP (it mangles connections for no benefit).
+   - Remote management (from the Internet): OFF. Admin UI LAN-only.
+   - Public hotspot (ISP SSID broadcast on the box): OFF from the ISP
+     account page -- kills an open-air attack surface we do not use.
+   - Admin password: strong + unique (the CAX80 ships admin/password;
+     the LAN is friendly, the setting is hygiene).
+   - Firmware: current (the RA-flood fix is already witnessed); check
+     quarterly, changes are owner-scheduled events like pair reboots.
+   - WPS: OFF if present.
+3. **Double NAT is not in play** (nothing routes behind the CAX80
+   today), so no change is needed for the mesh's sake; port-forwards
+   stay unnecessary because the mesh lane is outbound-initiated
+   (mTLS + tailscale endgame) -- nothing on the LAN needs a public
+   door, which is the strongest protection we have.
+4. **DNS chain is already stronger than the gateway's defaults**: FTL ->
+   unbound -> Quad9 DoT with the pair's stable EUI-64 in the gateway's
+   IPv6 DNS fields (owner-applied). No CAX80-side DNS change is wanted:
+   the box has no DNS features worth taking over our chain.
+
+Net: the gateway-side checklist is small, cheap, and mostly verify-only.
+Nothing here interacts with the mesh build. If the owner wants, a
+one-evening pass through the CAX80 admin UI ticking items from 2 is the
+whole scope.

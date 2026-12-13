@@ -1,4 +1,4 @@
-# install_forge.ps1 - image-forge remote backend installer (rainbowblock.home.lan)
+# install_forge.ps1 - image-forge remote backend installer (RainbowBlock.home.lan)
 #
 # What this is: the Windows-side half of the "image forge" MCP plan
 # (docs/IMAGE_FORGE_PROPOSAL.md on the Halo box). ComfyUI + the ComfyUI-GGUF
@@ -143,4 +143,4 @@ Say "  1. firewall (admin):  .\firewall_forge.ps1"
 Say "  2. autostart:         .\register_autostart.ps1"
 Say "  3. start now:         .\start_comfyui.ps1"
 Say "  4. verify:            .\verify_forge.ps1"
-Say "  5. from the Halo box: curl http://rainbowblock.home.lan:8188/system_stats"
+Say "  5. from the Halo box: curl http://RainbowBlock.home.lan:8188/system_stats"

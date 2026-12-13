@@ -1,4 +1,4 @@
-# image forge — Windows remote backend (rainbowblock.home.lan)
+# image forge — Windows remote backend (RainbowBlock.home.lan)
 
 The Windows half of the image-forge MCP plan
 (`docs/IMAGE_FORGE_PROPOSAL.md` §1c): a CUDA ComfyUI backend the Halo box
@@ -18,7 +18,7 @@ and run the scripts in order.
 | `register_autostart.ps1` | user-level scheduled task: start hidden at logon (GPU lives in the desktop session) |
 | `verify_forge.ps1` | torch-CUDA, engine reply, VRAM size, every model file from the inventory |
 
-## Steps on rainbowblock.home.lan
+## Steps on RainbowBlock.home.lan
 
 1. **Copy this folder** (any SFTP tool) to e.g. `C:\forge\kit\`.
 2. **Copy the bring-up models from halo.home.lan** (the `copy_from_halo` rows
@@ -46,7 +46,7 @@ and run the scripts in order.
 ## Verify from the portal (halo.home.lan)
 
 ```bash
-curl -s http://rainbowblock.home.lan:8188/system_stats
+curl -s http://RainbowBlock.home.lan:8188/system_stats
 ```
 
 JSON with `system.cuda` = the 2080 Ti = the forge's remote backend is live.
@@ -79,5 +79,5 @@ Then point the portal at it (Settings → ComfyUI host, or
   404s (upstream metadata quirk); read the terms in the repo READMEs.
   Only if a repo ever turns gated would `hf auth login` be needed (the
   installer names that step on a 401/403).
-- The portal's forge MCP (§5 P0) talks to `http://rainbowblock.home.lan:8188`
+- The portal's forge MCP (§5 P0) talks to `http://RainbowBlock.home.lan:8188`
   as a config value — same HTTP API it uses locally.

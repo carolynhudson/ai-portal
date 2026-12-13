@@ -30,6 +30,7 @@ a project, where the caller has to ask for it.
 from __future__ import annotations
 
 import os
+import re
 from typing import Any
 
 from . import db
@@ -63,9 +64,22 @@ PORTAL_SETTINGS: dict[str, dict[str, Any]] = {
     "remote_forge_url": {
         "kind": "text",
         "shape": "url",
-        "default": "http://RainbowBlock.local:8188",
+        "default": "http://RainbowBlock.home.lan:8188",
         "help": "Base URL of the remote ComfyUI image forge (the Windows box). "
                 "The portal probes it and links to it; no credentials in the URL.",
+    },
+    # The mesh-fetch allowlist (docs/MESH_SERVICE_BROKER.md): the hub record
+    # names the door's mesh_fetch tool may serve, cleartext, to a token-authed
+    # agent. The empty default is the grant gate — no record is fetchable
+    # until the owner names it here. Record names never values land in the
+    # audit, and issuing credentials stays behind the confirm-gate.
+    "mesh_agent_secrets": {
+        "kind": "text",
+        "shape": "list",
+        "default": "",
+        "help": "Comma-separated hub record names the mesh_fetch tool may serve "
+                "(e.g. agent-token-rainbowblock-audio). Empty means no record is "
+                "fetchable over the door; mesh_services reports the live list.",
     },
     # The dashboard's vitals thresholds (queue 41). Registered here, in the registry the settings
     # page reads, because the operator's rule is that a threshold they cannot change is a threshold
@@ -340,7 +354,7 @@ def validate_remote_forge_url(value: Any) -> dict[str, Any]:
         out["error"] = f"scheme must be http or https (got {u.scheme or 'none'!r})"
         return out
     if not u.hostname:
-        out["error"] = "the URL needs a host, e.g. http://RainbowBlock.local:8188"
+        out["error"] = "the URL needs a host, e.g. http://RainbowBlock.home.lan:8188"
         return out
     if u.username or u.password:
         out["error"] = ("credentials do not go in the URL - ComfyUI has no auth; "
@@ -389,6 +403,20 @@ def set_value(key: str, value: Any) -> dict[str, Any]:
             return {"ok": False, "key": key, "error": v["error"]}
         db.set_setting(key, v["value"])
         return {"ok": True, "key": key, "value": v["value"], "host": v["host"]}
+
+    if key == "mesh_agent_secrets":
+        # Hub record names are hub slugs: lowercase, digits, dashes. A typo
+        # here is a silent un-fetchable record later, so the page refuses
+        # shapes the mesh would never name.
+        names = [s.strip().lower() for s in str(value or "").split(",") if s.strip()]
+        bad = [s for s in names if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,63}", s)]
+        if bad:
+            return {"ok": False, "key": key,
+                    "error": "record names are slugs (lowercase letters, digits, "
+                             "dashes): " + ", ".join(sorted(set(bad)))}
+        norm = ",".join(dict.fromkeys(names))
+        db.set_setting(key, norm)
+        return {"ok": True, "key": key, "value": norm, "names": names}
 
     return {"ok": False, "key": key, "error": f"{key} has no validation rule, so the portal will not write it"}
 

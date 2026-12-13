@@ -37,7 +37,7 @@ ls -1t "$D"/meshhub-store-*.sha256 2>/dev/null | tail -n +8 | xargs -r rm -f
 KEY=/root/.ssh/id_ed25519_sync
 SSH="ssh -n -i $KEY -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=8"
 RSH="ssh -i $KEY -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=8"
-$SSH meshops@pihole2.local 'mkdir -p ~/meshhub-snap-staging'
-rsync -aq -e "$RSH" "$T" "$T.sha256" meshops@pihole2.local:meshhub-snap-staging/
-$SSH meshops@pihole2.local 'sudo /usr/local/bin/meshhub-snap-apply.sh'
+$SSH meshops@pihole2.home.lan 'mkdir -p ~/meshhub-snap-staging'
+rsync -aq -e "$RSH" "$T" "$T.sha256" meshops@pihole2.home.lan:meshhub-snap-staging/
+$SSH meshops@pihole2.home.lan 'sudo /usr/local/bin/meshhub-snap-apply.sh'
 echo "SNAP-OK $T"

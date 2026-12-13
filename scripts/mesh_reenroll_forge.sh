@@ -13,7 +13,7 @@
 # Runs as the portal user via the mesh-mint-forge systemd user timer.
 set -e
 K="$HOME/ai/config/ssh/mesh_admin"
-H="meshops@pihole.local"
+H="meshops@pihole.home.lan"  # unicast DNS; .local is mDNS and intermittently unresolvable (leaf rotted 2026-11-27)
 D="$HOME/ai/state/mesh/forge-bundle"
 umask 077
 mkdir -p "$D"

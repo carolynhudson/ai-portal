@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import contextlib
 import errno
+import hmac
 import json
 import math
 import os
@@ -19,13 +20,14 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.parse
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 import httpx
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
@@ -35,8 +37,12 @@ from . import router as router_mod
 from .core import (
     agents,
     agentconfig,
+    llamakey,
+    meshllama,
+    meshllm,
     meshplace,
     meshstatus,
+    meshsvc,
     svc_actions,
     db,
     harnessctl,
@@ -195,6 +201,16 @@ class HarnessStartBody(BaseModel):
     confirm: bool = False
 
 
+class AgentMeshBody(BaseModel):
+    """Apply the 'mesh' opencode provider entry (the /llm gateway).
+    base_url is a seam for remote portals; ids extend the mesh picker
+    ('auto' is always included); posture is the same permission shape
+    the router sync uses, refused when unknown."""
+    base_url: str | None = None
+    posture: str = "project"
+    ids: list[str] | None = None
+
+
 class AgentSyncBody(BaseModel):
     """Regenerate the harness configs. `port` is a seam for the tests and for a router someone
     started on a non-default port; `posture` is the permission shape (§6.14.1m), and an unknown one
@@ -213,14 +229,22 @@ class PortalSettingBody(BaseModel):
 
 class AgentIssueBody(BaseModel):
     """Issue a mesh identity. `confirm` because the response carries a live
-    token; scopes is the door's policy string ("read" | "read,write")."""
+    token; scopes is the door's policy string ("read" | "read,write").
+    `deliver_to` (a mesh node name, e.g. 'forge') also lands the token in
+    the hub as record agent-token-<name> addressed to that node, so the
+    box can `meshctl get` it — the paste becomes optional (mesh P4,
+    docs/MESH_SERVICE_BROKER.md). Delivery failure never fails the issue."""
     name: str
     machine: str = ""
     scopes: str = "read"
     confirm: bool = False
+    deliver_to: str = ""
 
 
 class AgentRevokeBody(BaseModel):
+    """Revoke an identity at the door. Revoking also rm's the hub record
+    the token was delivered to (store hygiene: a dead credential stops
+    being fetchable); a hub failure never blocks the door revocation."""
     name: str
     confirm: bool = False
 
@@ -1198,14 +1222,11 @@ def create_app() -> FastAPI:
         # operator runs; the advisories already weigh these states.
         body["service"] = router_u
         body["comfy"] = comfy_u
-        # Mesh section (P1, owner): quarantined remote writes and the mesh's
-        # own event trail. The pane is read-only everywhere else; the mesh
-        # verbs are its one state-changer, each behind its own confirm.
-        body["mesh"] = _mesh_state(evlimit=12)
-        body["iconinbox"] = _iconinbox_state()
-        # Comcast prefix rotation is a silent event with a loud consequence
-        # (stale router IPv6 DNS fields); the row shows the last probe.
-        body["prefixwatch"] = health.prefixwatch()
+        # The agent-facts review card (mesh P1 quarantine) moved to the top
+        # of the Workroom page (owner,
+        # 2026-12-12): agent work — and the owner's call on its writes — is
+        # read where agent work is launched. The payload drops the mesh keys
+        # with the card, so the Health bundle pays for nothing it renders.
         return body
 
     def _iconinbox_state() -> dict:
@@ -1797,6 +1818,21 @@ def create_app() -> FastAPI:
             raise HTTPException(status_code=409, detail=out.get("error") or "the configs were not written")
         return out
 
+    @app.post("/api/agents/mesh")
+    def api_agents_mesh(body: AgentMeshBody, _=Depends(_require_auth)):
+        """Point opencode at the mesh gateway (P2): writes the 'mesh'
+        provider entry only - the operator's router provider, mcp block,
+        and default model survive. The gateway is READ PATH: opencode
+        riding mesh/auto cannot load, unload, or reconfigure a router.
+        The gateway token (never the router key) rides the config."""
+        out = agentconfig.mesh_sync(base_url=body.base_url,
+                                    posture=body.posture, ids=body.ids)
+        db.event("portal", "agents-mesh",
+                 f"ok={out.get('ok')} models={(out.get('opencode') or {}).get('models', 0)}")
+        if not out.get("ok"):
+            raise HTTPException(status_code=409, detail=out.get("error") or "the config was not written")
+        return out
+
     # ------------------------------------------------- harness host (queue 30)
     @app.get("/api/harness/status")
     def api_harness_status(_=Depends(_require_auth)):
@@ -1920,7 +1956,9 @@ def create_app() -> FastAPI:
         return {"agent": row, "token": token,
                 "snippet": json.dumps({
                     "type": "remote", "url": "http://192.168.1.228:8090/api/mcp",
-                    "headers": {"Authorization": f"Bearer {token}"}}, indent=2)}
+                    "headers": {"Authorization": f"Bearer {token}"}}, indent=2),
+                **({"delivery": meshsvc.deliver(row["name"], token, body.deliver_to)}
+                   if body.deliver_to.strip() else {})}
 
     @app.post("/api/settings/agents/revoke")
     def api_settings_agents_revoke(body: AgentRevokeBody, _=Depends(_require_auth)):
@@ -1930,11 +1968,12 @@ def create_app() -> FastAPI:
         if not agents.revoke(body.name):
             raise HTTPException(status_code=404,
                                 detail=f"no active identity named {body.name!r}")
-        return {"ok": True, "name": body.name}
+        return {"ok": True, "name": body.name, "hub_record": meshsvc.undeliver(body.name)}
 
     # --------------------------------------- mesh quarantine (mesh P1, owner ruling)
     # Remote-agent memory writes land `pending` (kb_mcp.call_tool is the law);
-    # the Health page's Mesh section shows them here. Promote publishes an
+    # the Workroom page's Agent-facts card shows them here (the card
+    # moved from Health, owner 2026-12-12). Promote publishes an
     # accepted fact (additive, audited); reject deletes it (confirm, as every
     # delete). The feed is the mesh's own event trail: who knocked, what they
     # asked for, what the owner decided.
@@ -2015,7 +2054,14 @@ def create_app() -> FastAPI:
         return templates.TemplateResponse(request, "workroom.html", {
             "benches": benches, "bench": b, "posts": rows, "older": older,
             "shown": len(rows), "total": len(allp), "n": n, "opens": opens,
-            "count_pending": workroom.count_pending(), "kinds": workroom.KINDS})
+            "count_pending": workroom.count_pending(), "kinds": workroom.KINDS,
+            # Mesh P1 (owner, 2026-12-12): the agent-facts review card rides
+            # the page that already triages quarantined posts — the owner's
+            # calls about remote work all read from one top-of-page place.
+            # The verbs stay confirm-gated endpoints (/api/mesh/*).
+            "mesh": _mesh_state(evlimit=12),
+            "iconinbox": _iconinbox_state(),
+            "prefixwatch": health.prefixwatch()})
 
     @app.get("/api/workroom")
     def api_workroom(_=Depends(_require_auth)):
@@ -2057,6 +2103,7 @@ def create_app() -> FastAPI:
                   _=Depends(_require_auth)):
         b = meshstatus.bundle(force=refresh)
         b["at_str"] = time.strftime("%H:%M:%S", time.localtime(b.get("at") or 0))
+        b["keyaudit"] = llamakey.bundle(force=refresh)
         return templates.TemplateResponse(request, "mesh.html", {"b": b})
 
     # ------------------------------------------------ mesh.place (P3, read-only)
@@ -2065,10 +2112,131 @@ def create_app() -> FastAPI:
 
     @app.get("/place")
     def place_page(request: Request, refresh: bool = False,
-                   _=Depends(_require_auth)):
+                   gate: str = "", res: str = "", _=Depends(_require_auth)):
         b = meshplace.bundle(force=refresh)
         b["at_str"] = time.strftime("%H:%M:%S", time.localtime(b.get("at") or 0))
-        return templates.TemplateResponse(request, "place.html", {"b": b})
+        b["tracked"] = meshllama.tracked()
+        g = None
+        if gate and "|" in gate:
+            try:
+                parts = gate.split("|", 5)
+                n, op, node, model = parts[:4]
+                vram = int(parts[4]) if len(parts) > 4 and parts[4].isdigit() else 2048
+                ctx = int(parts[5]) if len(parts) > 5 and parts[5].isdigit() else meshllama.DEFAULT_CTX
+                if op in ("offload", "release") and node and model:
+                    g = {"nonce": n, "op": op, "node": node, "model": model,
+                         "vram_mib": max(0, min(262144, vram)),
+                         "ctx": max(512, min(262144, ctx))}
+            except ValueError:
+                g = None
+        return templates.TemplateResponse(
+            request, "place.html", {"b": b, "gate": g, "res": res})
+
+    # mesh.place ACTOR lane (owner GO 2026-11-17): lease-backed VRAM
+    # offload of remote router models. Two-phase confirm-gate: this route
+    # with phase=gate registers the intended effect and renders it; ONLY
+    # the nonce's apply runs a verb. halo is never a target (loopback
+    # doors refused in meshllama); admission is the node's ledger.
+
+    @app.post("/place")
+    def place_action(request: Request,
+                     node: str = Form(...), model: str = Form(...),
+                     op: str = Form("offload"), phase: str = Form("gate"),
+                     vram_mib: int = Form(0), ctx: int = Form(meshllama.DEFAULT_CTX),
+                     nonce: str = Form(""), _=Depends(_require_auth)):
+        node, model = node.strip(), model.strip()
+        if op not in ("offload", "release") or not node or not model:
+            return RedirectResponse("/place", status_code=302)
+        if phase == "apply" and nonce:
+            v = meshllama.take(nonce)
+            if not v or v["node"] != node or v["model"] != model or v["op"] != op:
+                return RedirectResponse(
+                    "/place?res=gate+expired%3A+re-gate+on+the+page+before+applying",
+                    status_code=302)
+            try:
+                if op == "offload":
+                    r = meshllama.offload(node, model, v["vram_mib"], v["ctx"])
+                else:
+                    r = meshllama.release(node, model)
+            except Exception as e:  # noqa: BLE001 -- the flash names the lane's truth
+                r = {"ok": False, "state": "error", "reason": f"{type(e).__name__}: {e}"}
+            bits = [r.get("state", "?"), r.get("reason", "")[:140],
+                    f"lease {r.get('lease_id')}" if r.get("lease_id") else "",
+                    f"warm {r['warm_ms']} ms" if r.get("warm_ms") else "",
+                    f"{r.get('vram_mib', 0)} MiB" if r.get("vram_mib") else ""]
+            return RedirectResponse(
+                "/place?res=" + urllib.parse.quote(" | ".join(x for x in bits if x)),
+                status_code=302)
+        n = meshllama.gate(node, model, op, vram_mib, ctx)
+        return RedirectResponse(
+            "/place?gate=" + urllib.parse.quote(
+                f"{n}|{op}|{node}|{model}|{vram_mib}|{ctx}"),
+            status_code=302)
+
+    # ---------------------------------------------------------- /llm gateway (P2)
+    # READ-PATH placement proxy: opencode-style clients post here; the
+    # portal resolves and ranks across the mesh (meshmatch over the live
+    # bundle), forwards to the best router, and fails over ONLY before
+    # the first response byte. The gateway never loads, unloads, or
+    # reconfigures a router -- mutation stays the owner's lane and the
+    # confirm-gated meshd verbs. X-AIPP-Place / X-AIPP-Attempts make the
+    # decision visible per request: the policy is data, never hidden.
+
+    def _llm_authorized(request: Request) -> bool:
+        auth = request.headers.get("authorization") or ""
+        t = meshllm.gateway_token()
+        if auth.lower().startswith("bearer ") and hmac.compare_digest(
+                auth[7:].strip(), t):
+            return True
+        cookie = request.cookies.get(cfg.COOKIE_NAME)
+        return bool(cookie and cfg.token_valid(_settings(), cookie))
+
+    def _llm_headers(r: dict) -> dict:
+        h = {"X-AIPP-Attempts": urllib.parse.quote(
+            json.dumps(r.get("attempts") or [], ensure_ascii=True)[:900])}
+        if r.get("placed"):
+            h["X-AIPP-Place"] = urllib.parse.quote(
+                f"{r['placed'].get('node')}/{r['placed'].get('service')}")
+        return h
+
+    @app.get("/llm/v1/models")
+    def llm_models(request: Request):
+        if not _llm_authorized(request):
+            raise HTTPException(status_code=401,
+                                detail="gateway token or portal session required")
+        return {"object": "list", "data": meshllm.models(meshplace.bundle())}
+
+    @app.post("/llm/v1/chat/completions")
+    async def llm_chat(request: Request):
+        if not _llm_authorized(request):
+            raise HTTPException(status_code=401,
+                                detail="gateway token or portal session required")
+        try:
+            body = await request.json()
+        except Exception:  # noqa: BLE001 -- a bad body is the client's
+            raise HTTPException(status_code=400, detail="json body required")
+        bundle = meshplace.bundle()
+        tok, _src = meshstatus._token()
+        if body.get("stream"):
+            status, gen, placed, attempts = meshllm.stream_chat(body, bundle, tok)
+            headers = {"X-AIPP-Attempts": urllib.parse.quote(
+                json.dumps(attempts, ensure_ascii=True)[:900])}
+            if placed:
+                headers["X-AIPP-Place"] = urllib.parse.quote(
+                    f"{placed['node']}/{placed['service']}")
+            if gen is None:
+                raise HTTPException(
+                    status_code=status or 503,
+                    detail={"error": "no mesh candidate answered",
+                            "attempts": attempts})
+            return StreamingResponse(gen, media_type="text/event-stream",
+                                     headers=headers)
+        r = meshllm.chat(body, bundle, tok)
+        if not r["ok"]:
+            raise HTTPException(status_code=r["status"] or 503,
+                                detail={"error": "no mesh candidate answered",
+                                        "attempts": r["attempts"]})
+        return JSONResponse(r["body"], headers=_llm_headers(r))
 
     @app.get("/api/workroom/bench")
     def api_workroom_bench(request: Request, _=Depends(_require_auth)):

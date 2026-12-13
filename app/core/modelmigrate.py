@@ -371,6 +371,32 @@ def _file_op(p: Path, role: str, dest: Path, dev_lib: int,
              used: dict[str, str], problems: list[str]) -> dict:
     src = _resolve_src(p)
     final = migrate_name(p.name, role)
+    if not _DIR_RE.match(final):
+        # The author's name overflows the 64-char safety cap. The
+        # DESTINATION DIRECTORY carries the identity (one directory per
+        # quant; the router names the model by directory), so the file is
+        # recanonicalized to "<dest>" form: shard markers ride, sidecar
+        # prefixes ride (mmproj/draft are router-parsed names), the source
+        # name survives in index metadata.
+        marker = re.search(r"\d{5}-of-\d{5}", p.name)
+        if role == "mmproj":
+            stem = f"mmproj-{dest.name}"
+        elif role in ("draft", "draft-rename"):
+            stem = f"mtp-{dest.name}"
+        elif marker:
+            stem = f"{dest.name}-{marker.group(0)}"
+        else:
+            stem = dest.name
+        cand = f"{stem}.gguf"
+        if not _DIR_RE.match(cand) and not marker:
+            # the DESTINATION dir name can itself be long: bound the stem
+            # so the file fits the cap (the mmproj/mtp prefixes ride at
+            # the head). Never truncate a shard name - the 00001-of-0000N
+            # markers are structural and a shared truncation collides.
+            stem = stem[:58].rstrip("-._")
+            cand = f"{stem}.gguf"
+        if _DIR_RE.match(cand):
+            final = cand
     op = {"src": str(src), "link_src": str(p), "name": final,
           "role": role, "size": src.stat().st_size if src.exists() else -1,
           "mode": "copy", "problem": "", "staged": "", "exists": None,
@@ -598,6 +624,57 @@ def _write_ledger(plan: dict, dest: Path) -> list:
                    provenance={"repo": plan["repo"],
                                "tag": plan.get("quant") or ""})
     return files
+
+
+def adopt_renames(models: list[dict] | None = None, log=None) -> list[dict]:
+    """Owner-renamed directories keep their ledger (the DavidAU-adjacent
+    lesson, 2026-11-18: `mv` on a model dir left the placement ledger
+    pointing at names that no longer exist — inventory errors). The row
+    keyed on the old name is a lie; the FILE SET proves the new home:
+    a ledger row whose dir vanished, whose model files live in exactly
+    ONE scanned library directory, is RE-KEYED — id, dir, file paths,
+    provenance ride, and personalities, model configs, and the presets
+    header follow with the migration lane's rewrite. Zero homes or
+    several homes: the row is LEFT ALONE — a rename is proven, never
+    guessed. Idempotent: adopted rows point at live dirs and skip.
+    """
+    if models is None:
+        models, _ = modelindex.scan_library()
+    if log is None:
+        log = lambda s: db.event("models", "rename-adopt", s)  # noqa: E731
+    byfile: dict[str, set] = {}
+    for m in models:
+        if m.get("source") != "library":
+            continue
+        p = Path(m.get("path") or "")
+        if p.parent.parent == paths.LLAMA_MODELS:
+            byfile.setdefault(p.name, set()).add(p.parent.name)
+    adopted: list[dict] = []
+    conn = db._conn()
+    for row in conn.execute("SELECT id, dir, role_files FROM models").fetchall():
+        old_dir = Path(row["dir"])
+        if old_dir.exists():
+            continue
+        names = json.loads(row["role_files"] or "{}").get("files") or []
+        if not names:
+            continue
+        homes = set.intersection(*[byfile.get(n, set()) for n in names])
+        if len(homes) != 1:
+            continue  # proven, never guessed: 0 homes = deleted, 2+ = ambiguous
+        new_id = homes.pop()
+        new_dir = paths.LLAMA_MODELS / new_id
+        conn.execute("UPDATE models SET id = ?, dir = ?, updated_at = ? WHERE id = ?",
+                     (new_id, str(new_dir), time.time(), row["id"]))
+        for f in conn.execute("SELECT path FROM model_files WHERE path LIKE ?",
+                              (str(old_dir) + "%",)).fetchall():
+            conn.execute("UPDATE model_files SET path = ? WHERE path = ?",
+                         (str(new_dir / Path(f["path"]).name), f["path"]))
+        conn.commit()
+        refs = _rewrite_refs(row["id"], new_id, log)
+        _update_presets(row["id"], new_id, log)
+        adopted.append({"from": row["id"], "to": new_id, "rewrote": refs["rewrote"]})
+        log(f"adopted rename: {row['id']} -> {new_id} (file set proven)")
+    return adopted
 
 
 def _rewrite_refs(cache_id: str, new_id: str, log) -> dict:

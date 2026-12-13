@@ -1,4 +1,4 @@
-# Mission: make the image forge live on this box (rainbowblock.home.lan)
+# Mission: make the image forge live on this box (RainbowBlock.home.lan)
 
 You are an agent on the Windows box with a 2080 Ti. Your job: bring up the
 ComfyUI image forge from the kit in this folder, and keep it working. You
@@ -84,7 +84,7 @@ as above. `memory_remove` is on no token — forgetting is the portal's job.
 
 ## Definition of done
 
-`verify_forge.ps1` prints all PASS, and `http://rainbowblock.home.lan:8188/system_stats`
+`verify_forge.ps1` prints all PASS, and `http://RainbowBlock.home.lan:8188/system_stats`
 answers. Then write a short report for the owner: what passed, what you
 fixed along the way (paste parse errors you cured), what needs the owner.
 
