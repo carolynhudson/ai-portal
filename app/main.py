@@ -1222,14 +1222,10 @@ def create_app() -> FastAPI:
         # operator runs; the advisories already weigh these states.
         body["service"] = router_u
         body["comfy"] = comfy_u
-        # Mesh section (P1, owner): quarantined remote writes and the mesh's
-        # own event trail. The pane is read-only everywhere else; the mesh
-        # verbs are its one state-changer, each behind its own confirm.
-        body["mesh"] = _mesh_state(evlimit=12)
-        body["iconinbox"] = _iconinbox_state()
-        # Comcast prefix rotation is a silent event with a loud consequence
-        # (stale router IPv6 DNS fields); the row shows the last probe.
-        body["prefixwatch"] = health.prefixwatch()
+        # The Mesh quarantine card moved to the Projects page (owner,
+        # 2026-12-12): agent work — and the owner's call on its writes — is
+        # read where agent work is launched. The payload drops the mesh keys
+        # with the card, so the Health bundle pays for nothing it renders.
         return body
 
     def _iconinbox_state() -> dict:
@@ -1975,7 +1971,8 @@ def create_app() -> FastAPI:
 
     # --------------------------------------- mesh quarantine (mesh P1, owner ruling)
     # Remote-agent memory writes land `pending` (kb_mcp.call_tool is the law);
-    # the Health page's Mesh section shows them here. Promote publishes an
+    # the Projects page's Mesh quarantine card shows them here (the card
+    # moved from Health, owner 2026-12-12). Promote publishes an
     # accepted fact (additive, audited); reject deletes it (confirm, as every
     # delete). The feed is the mesh's own event trail: who knocked, what they
     # asked for, what the owner decided.
@@ -2343,7 +2340,15 @@ def create_app() -> FastAPI:
                 # the row button inert while the endpoint existed, or post to a verb that does not
                 # exist while the endpoint was down.
                 "launch": projects.launch_facts(),
-                "summary": projects.summary()}
+                "summary": projects.summary(),
+                # Mesh quarantine (P1, owner; card moved from Health
+                # 2026-12-12): quarantined remote writes and the mesh's own
+                # event trail, plus the two mesh-observation rows that
+                # travelled with the card. The verbs stay confirm-gated
+                # endpoints (/api/mesh/promote, /api/mesh/reject).
+                "mesh": _mesh_state(evlimit=12),
+                "iconinbox": _iconinbox_state(),
+                "prefixwatch": health.prefixwatch()}
 
     @app.get("/projects")
     def projects_page(request: Request, _=Depends(_require_auth)):

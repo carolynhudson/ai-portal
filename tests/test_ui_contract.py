@@ -445,17 +445,22 @@ def test_product_logos_mark_the_product_labels():
     assert "i-llamacpp" not in kb, "the help/knowledge page wears a product logo"
 
 
-def test_the_health_page_holds_the_mesh_quarantine():
-    """Mesh P1 (owner decisions 2026-11-07): the quarantine lives on the
-    HEALTH page (Status pays no new poll). Promote publishes (additive);
-    Reject is a delete and carries its confirm; the trail is the mesh's own
-    audit record; and the kit tells remote agents their writes land
-    quarantined, so nobody re-adds a pending fact."""
+def test_the_projects_page_holds_the_mesh_quarantine():
+    """Mesh P1 (owner decisions 2026-11-07): the quarantine card lives on the
+    PROJECTS page (moved from Health by the owner, 2026-12-12: agent work —
+    and the owner's call on its writes — is read where agent work is
+    launched). Promote publishes (additive); Reject is a delete and carries
+    its confirm; the trail is the mesh's own audit record; the Health page
+    no longer renders it (no card on two pages, no poll on the old one); and
+    the kit tells remote agents their writes land quarantined, so nobody
+    re-adds a pending fact."""
+    p = (ROOT / "web" / "templates" / "projects.html").read_text()
+    assert 'id="mesh"' in p, "the mesh card is not on the Projects page"
+    assert "Mesh quarantine" in p and "Mesh trail" in p
+    assert "/api/mesh/promote" in p and "/api/mesh/reject" in p
+    assert "Reject this quarantined memory" in p, "the reject verb has no confirm gate"
     h = (ROOT / "web" / "templates" / "health.html").read_text()
-    assert 'id="mesh"' in h, "the mesh section left the Health page"
-    assert "Mesh quarantine" in h and "Mesh trail" in h
-    assert "/api/mesh/promote" in h and "/api/mesh/reject" in h
-    assert "Reject this quarantined memory" in h, "the reject verb has no confirm gate"
+    assert 'id="mesh"' not in h, "the mesh card renders on both pages"
     assert 'code class="mono">gguf-indexer' not in h, \
         "the model store card still prescribes the dead indexer"
     kit = (ROOT / "deploy" / "windows-agent" / "AGENTS.md").read_text()
