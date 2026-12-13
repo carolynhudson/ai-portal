@@ -331,6 +331,46 @@ def test_the_forge_url_saves_and_the_view_sees_it_as_a_url_not_a_path(sandbox, m
     assert "path" not in row, "a URL is not a folder: view() must not resolve it as a path"
 
 
+# --- the mesh door list (P3: doors are per-node owner data; services are
+#     each node's own announcement - the portal never lists a service) -------
+
+def test_mesh_doors_stores_cleaned_per_node_urls(sandbox, monkeypatch):
+    monkeypatch.setenv("HOME", str(sandbox))
+    out = portalsettings.set_value(
+        "mesh_doors", "http://127.0.0.1:8092, http://RainbowBlock.home.lan:8092/")
+    assert out["ok"]
+    assert out["doors"] == ["http://127.0.0.1:8092", "http://RainbowBlock.home.lan:8092"]
+    # a door named twice is one door
+    out = portalsettings.set_value("mesh_doors", "http://a:8092, http://a:8092")
+    assert out["ok"] and out["doors"] == ["http://a:8092"]
+    # empty is legal: the forge seed door stays, the list adds nothing
+    out = portalsettings.set_value("mesh_doors", "")
+    assert out["ok"] and out["value"] == ""
+
+
+def test_mesh_doors_refusals_name_the_fact(sandbox, monkeypatch):
+    monkeypatch.setenv("HOME", str(sandbox))
+    for bad, why in [("http://node", "port"),        # a door needs an explicit port
+                     ("ftp://node:8092", "scheme"),
+                     ("http://u:p@node:8092", "credentials")]:
+        out = portalsettings.set_value("mesh_doors", bad)
+        assert not out["ok"], bad
+        assert why in out["error"], (bad, out.get("error"))
+
+
+def test_the_door_list_saves_and_the_endpoint_returns_the_cleaned_row(sandbox, monkeypatch):
+    monkeypatch.setenv("HOME", str(sandbox))
+    c = _client()
+    r = c.post("/api/settings/portal", json={
+        "key": "mesh_doors",
+        "value": "http://node-a:8092,http://node-a:8092, http://node-b:8092"})
+    assert r.status_code == 200, r.text
+    assert r.json()["doors"] == ["http://node-a:8092", "http://node-b:8092"]
+    assert portalsettings.get_value("mesh_doors") == "http://node-a:8092,http://node-b:8092"
+    r = c.post("/api/settings/portal", json={"key": "mesh_doors", "value": "http://u:p@x:8092"})
+    assert r.status_code == 409 and "credentials" in r.json()["detail"]
+
+
 def test_the_forge_endpoints_answer_the_card(sandbox, monkeypatch):
     monkeypatch.setenv("HOME", str(sandbox))
     c = _client()

@@ -102,12 +102,26 @@
   </table>
 </div>
 
-{# ------------------------------ remote image forge ------------------------ #}
+{# ------------------------- mesh doors + the remote forge ------------------ #}
 <div class="card">
-  <h3>Remote image forge <span class="pill mut" id="forge-state">…</span></h3>
+  <h3>Mesh doors <span class="pill mut" id="forge-state">…</span></h3>
   <p class="mut" style="font-size:13px;margin-top:-2px">
-    The Windows box's ComfyUI (the mesh's GPU peer). It is not a local unit —
-    the portal probes this URL and links to it. No credentials in the URL.
+    The portal enumerates mesh <strong>doors</strong> — each node's own meshd —
+    and every node announces its own services there (its services.json).
+    A new service on a node is a node-side edit; nothing is added here.
+    One URL per node, host and port, no credentials.
+  </p>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0">
+    <input id="mesh-doors" class="mono"
+           placeholder="http://127.0.0.1:8092, http://RainbowBlock.home.lan:8092"
+           value="{{ mesh_doors }}" style="width:460px">
+    <button id="doors-save-btn" onclick="saveDoors()" style="padding:6px 14px">Save doors</button>
+    <span id="doors-msg" class="mut" style="font-size:12px"></span>
+  </div>
+  <p class="mut" style="font-size:13px">
+    The image forge's ComfyUI URL is the Windows box's seed door: the portal
+    derives that node's meshd and router by port (8188 → 8092 / 8082), and
+    probes and links the ComfyUI at it. No credentials in the URL.
   </p>
   <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0">
     <input id="forge-url" class="mono" placeholder="http://RainbowBlock.home.lan:8188" value="{{ forge_url }}" style="width:320px">
@@ -508,6 +522,33 @@ function renderForge(){
    fills inputs with test junk) proves the page cannot elicit an endpoint
    error it should have caught itself. */
 function forgeUrlShapeOk(v){ return /^https?:\/\/[^\s/]+(?::\d{1,5})?(?:\/\S*)?$/i.test(v); }
+
+/* --------------------------------------------------------- mesh doors */
+/* Doors are per-NODE (meshd URLs with explicit ports); services ride the
+   node's own announcement. The same first-line rule as the forge card:
+   the page refuses junk shapes, the server stays the authority. */
+function doorShapeOk(v){ return /^https?:\/\/[^\s/]+:\d{1,5}$/i.test(v); }
+
+async function saveDoors(){
+  const msg = document.getElementById('doors-msg');
+  msg.textContent = '';
+  const raw = document.getElementById('mesh-doors').value.trim();
+  const items = raw ? raw.split(',').map(s => s.trim()).filter(Boolean) : [];
+  for(const it of items){
+    if(!doorShapeOk(it)){
+      msg.innerHTML = `<span style="color:var(--bad)">not a door URL: ${esc(it)} — use http://host:port (meshd, e.g. :8092)</span>`;
+      return;
+    }
+  }
+  const {ok, d} = await j('/api/settings/portal',
+    {method:'POST', headers:{'content-type':'application/json'},
+     body: JSON.stringify({key: 'mesh_doors', value: items.join(',')})});
+  if(!ok){ msg.innerHTML = `<span style="color:var(--bad)">${esc((d && d.detail) || 'refused')}</span>`; return; }
+  document.getElementById('mesh-doors').value = d.value || '';
+  msg.innerHTML = (d.doors && d.doors.length)
+    ? `<span style="color:var(--ok)">saved · ${d.doors.length} door${d.doors.length === 1 ? '' : 's'}</span>`
+    : '<span style="color:var(--ok)">cleared (only the forge seed door remains)</span>';
+}
 
 async function saveForge(){
   const msg = document.getElementById('forge-msg');

@@ -65,8 +65,24 @@ PORTAL_SETTINGS: dict[str, dict[str, Any]] = {
         "kind": "text",
         "shape": "url",
         "default": "http://RainbowBlock.home.lan:8188",
-        "help": "Base URL of the remote ComfyUI image forge (the Windows box). "
-                "The portal probes it and links to it; no credentials in the URL.",
+        "help": "The Windows box's ComfyUI URL: it powers the image-forge probe "
+                "and links, and seeds that node's door by port derivation "
+                "(8188 -> meshd 8092, router 8082). Other mesh nodes are listed "
+                "as doors below - services are never listed here.",
+    },
+    # The mesh door list (NODE_CONTRACT P3): ONE URL per node (its meshd).
+    # Registration lives on the mesh - each node announces its own services
+    # (services.json via mesh_status) - and the portal enumerates DOORS. The
+    # owner's law: no per-service portal setting. This list is per-node data,
+    # so adding a node is a row here, not a code change.
+    "mesh_doors": {
+        "kind": "text",
+        "shape": "list",
+        "default": "",
+        "help": "Comma-separated meshd door URLs, one per mesh node "
+                "(e.g. http://127.0.0.1:8092, http://RainbowBlock.home.lan:8092). "
+                "Nodes announce their services; the portal enumerates doors and "
+                "never lists a service here. Each URL needs host and port.",
     },
     # The mesh-fetch allowlist (docs/MESH_SERVICE_BROKER.md): the hub record
     # names the door's mesh_fetch tool may serve, cleartext, to a token-authed
@@ -403,6 +419,31 @@ def set_value(key: str, value: Any) -> dict[str, Any]:
             return {"ok": False, "key": key, "error": v["error"]}
         db.set_setting(key, v["value"])
         return {"ok": True, "key": key, "value": v["value"], "host": v["host"]}
+
+    if key == "mesh_doors":
+        # Doors are per-NODE data (the node owns its service list). Same URL
+        # law as the forge (http/https, no credentials), plus an explicit
+        # port: the forge's default port is ComfyUI's 8188, and a door with
+        # no port is a meshd call aimed at a guessed number.
+        from urllib.parse import urlsplit
+        clean: list[str] = []
+        for item in str(value or "").split(","):
+            s = item.strip().rstrip("/")
+            if not s:
+                continue
+            v = validate_remote_forge_url(s)
+            if not v["ok"]:
+                return {"ok": False, "key": key, "error": f"door {s!r}: {v['error']}"}
+            try:
+                if urlsplit(v["value"]).port is None:
+                    return {"ok": False, "key": key,
+                            "error": f"door {s!r}: a meshd door needs a port, e.g. :8092"}
+            except ValueError:
+                return {"ok": False, "key": key, "error": f"door {s!r}: the port is unparseable"}
+            if v["value"] not in clean:
+                clean.append(v["value"])
+        db.set_setting(key, ",".join(clean))
+        return {"ok": True, "key": key, "value": ",".join(clean), "doors": clean}
 
     if key == "mesh_agent_secrets":
         # Hub record names are hub slugs: lowercase, digits, dashes. A typo

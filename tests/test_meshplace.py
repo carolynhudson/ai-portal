@@ -56,6 +56,10 @@ def doors(monkeypatch):
 
 
 def test_door_discovery_env_plus_ledger(monkeypatch):
+    from app.core import portalsettings
+    # hermetic: this file's door order is env + derivation, so the shared
+    # session DB must contribute no stored door rows to the assertion
+    monkeypatch.setattr(portalsettings, "get_value", lambda k: "")
     monkeypatch.setenv("AIPP_MESH_DOORS", "http://node-a:8092, http://node-b:8092")
     monkeypatch.setattr(meshstatus, "_meshd_url", lambda: "http://RainbowBlock.local:8092")
     doors = meshplace._doors()
@@ -63,6 +67,20 @@ def test_door_discovery_env_plus_ledger(monkeypatch):
                      "http://RainbowBlock.local:8092"]
     monkeypatch.delenv("AIPP_MESH_DOORS")
     assert meshplace._doors() == ["http://RainbowBlock.local:8092"]
+
+
+def test_door_discovery_settings_first_dedupe_last(monkeypatch):
+    """Doors are owner data: the Settings-page list leads, the deploy-kit env
+    lane rides beside it, the forge port derivation is the LAST resort --
+    and a door named by two sources is enumerated once."""
+    from app.core import portalsettings
+    monkeypatch.setattr(portalsettings, "get_value",
+                        lambda k: "http://node-s:8092,http://node-a:8092"
+                        if k == "mesh_doors" else "")
+    monkeypatch.setenv("AIPP_MESH_DOORS", "http://node-a:8092, http://node-b:8092")
+    monkeypatch.setattr(meshstatus, "_meshd_url", lambda: "http://RainbowBlock.local:8092")
+    assert meshplace._doors() == ["http://node-s:8092", "http://node-a:8092",
+                                  "http://node-b:8092", "http://RainbowBlock.local:8092"]
 
 
 def test_cards_and_policy_ranking(doors):

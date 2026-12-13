@@ -19,7 +19,7 @@ import time
 
 import httpx
 
-from . import meshhub, meshstatus
+from . import meshhub, meshstatus, portalsettings
 
 _TTL = 60.0
 _cache: tuple[float, dict] = (0.0, {})
@@ -29,11 +29,18 @@ _MINOR_ASSISTANT = {"rainbowblock", "forge"}
 
 
 def _doors() -> list[str]:
-    """Known meshd doors: the forge (port ledger derivation) plus any in
-    AIPP_MESH_DOORS (comma list) -- the lane for future nodes."""
+    """Known meshd doors, as owner data: the Settings-page list (mesh_doors)
+    first, then AIPP_MESH_DOORS (the deploy-kit lane), then the forge port
+    derivation (:8188 -> :8092). Nodes announce their own services
+    (services.json via mesh_status); the portal enumerates doors -- adding a
+    service is a node-side edit, adding a node is one URL here."""
     out: list[str] = []
-    extra = (os.environ.get("AIPP_MESH_DOORS") or "").strip()
-    out += [u.strip().rstrip("/") for u in extra.split(",") if u.strip()]
+    for src in (str(portalsettings.get_value("mesh_doors") or ""),
+                (os.environ.get("AIPP_MESH_DOORS") or "").strip()):
+        for u in src.split(","):
+            u = u.strip().rstrip("/")
+            if u and u not in out:
+                out.append(u)
     f = meshstatus._meshd_url()
     if f and f not in out:
         out.append(f)

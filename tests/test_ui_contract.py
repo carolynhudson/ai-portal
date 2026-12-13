@@ -2524,3 +2524,20 @@ def test_the_deck_strip_carries_the_budget_figure_it_computes(client):
     assert "white-space:nowrap" in css, "the strip line is allowed to wrap"
     assert "overflow:hidden" in css and "text-overflow:ellipsis" in css, (
         "a strip that overflows must clip, not push the page wider")
+
+
+def test_settings_homes_mesh_services_on_the_mesh_not_on_the_page():
+    """Owner law: the portal has no per-service setting. The Settings page
+    names DOORS (one meshd URL per node); each node announces its own
+    services. The old 'remote image forge' card read as a service registry
+    and hid that the same URL seeds the node's whole enumeration - the card
+    now says what it is, and the door list is editable owner data."""
+    tpl = (ROOT / "web" / "templates" / "settings.html").read_text()
+    assert "<h3>Mesh doors" in tpl, "the doors card lost its name"
+    assert "announces its own services" in tpl, \
+        "the card must say registration lives on the node, not here"
+    assert 'id="mesh-doors"' in tpl and "saveDoors" in tpl, \
+        "the door list is owner data: it must be editable on the page"
+    assert "key: 'mesh_doors'" in tpl, "the card must save to the setting, not a secret lane"
+    assert "seed door" in tpl, \
+        "the forge URL row must name its real job (the seed door), not pose as a service registry"

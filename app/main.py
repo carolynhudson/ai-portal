@@ -1155,7 +1155,8 @@ def create_app() -> FastAPI:
         # The saved forge URL is rendered into the field (the page shows the
         # truth at first paint; the GET endpoint carries the probe separately).
         return templates.TemplateResponse(request, "settings.html",
-                                          {"forge_url": portalsettings.get_value("remote_forge_url")})
+                                          {"forge_url": portalsettings.get_value("remote_forge_url"),
+                                           "mesh_doors": portalsettings.get_value("mesh_doors")})
 
     @app.get("/help")
     def help_page(request: Request, q: str = "", _=Depends(_require_auth)):
