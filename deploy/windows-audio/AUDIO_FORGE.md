@@ -13,9 +13,14 @@ Next: the voice lane (P1, the audition gate), the per-row decisions on the 8
 seed-0 colour failures of the P0.7 set run (0-GPU replay first), an arm B dose
 that survives the ladder (its renders land 2.83 dB under the rung and want a
 declick), P2 (the portal's own MCP row for the door) and P3 (meshd
-audio cards). The owner's one outstanding elevation step is `.\retire_prose.ps1`
-from an elevated shell - the prose lane is stopped NOW (VRAM 10090 -> 2351 MiB)
-but its task is still Enabled, so it returns at next logon (P0.7). The 2026-12-11
+audio cards). **The owner's elevation step is DONE 2026-12-13**: the elevated
+`.\retire_prose.ps1` printed `task State=Disabled`, `firewall rule Enabled=False`
+and the retire is verified durable (checked after: task Disabled, 0 listeners on
+:8081, GPU 2163 MiB used / 8865 free, meshd `safe` free 9103). The one surviving
+`llama-server.exe` on this box is the **router on :8082** (`--models-max 1`,
+`-ngl 0`: zero GPU layers, `--sleep-idle-seconds 900`), and the router's
+on-demand chat model (router id `Qwen3-30b-A3B-Instruct`) is what replaces the
+retired :8081 prose server. The 2026-12-11
 steps are **done** (task
 `ai-forge-audio-mcp` registered, 8097 gated to `192.168.1.228`), and the kit is
 merged into the portal repo as `deploy/windows-audio` (branch
@@ -840,10 +845,16 @@ auth (the firewall scopes the port), the gate list travelling with every file.
   meshd verdict **busy -> safe** (free 8914 MiB), ~11.6 GB RAM back, :8081
   closed, and `tools\meshd_probe.ps1` step 8 now **GRANTS** the lease it used to
   have to accept a denial for (granted 128 MiB, free_vram 8704) - ALL PROBES
-  PASS. **Owner step outstanding:** the durable version needs an elevated shell
-  (`Disable-ScheduledTask` answers "Access is denied" un-elevated), so today the
-  retire is effective, not durable: the task is still Enabled and returns at
-  next logon.
+  PASS. **The durable half is the owner's: DONE 2026-12-13** - `Disable-ScheduledTask`
+  answers "Access is denied" un-elevated, so the elevated run is what disables the
+  task. Verified after: task `Disabled`, 0 listeners on :8081, firewall rule off,
+  GPU 2163 MiB used / 8865 free, meshd `safe` (free 9103). **The trap for the next
+  machine:** a `llama-server.exe` IS still running on this box, and it is not the
+  prose lane - it is the **router on :8082** (`--models-max 1`, `-ngl 0` = zero GPU
+  layers, `--sleep-idle-seconds 900`). Read the command line and the port before
+  stopping anything: killing :8082 kills the brain of this box's agents. The
+  router's on-demand chat model (router id `Qwen3-30b-A3B-Instruct`) is what
+  replaced the dedicated :8081 prose server.
 * **A free-form ask had no colour law, and passed on a drone** (measured
   2026-12-12). Every colour law lives on a ROW, so a 12 s free-form `ambient`
   ask rendered a sub-bass drone at centroid **65.5 Hz** with mid+upper+high
@@ -1217,8 +1228,11 @@ response.
   renders ship with 0 HARD rows, for 0-0.85 dB of loudness), and the door's arm law
   fixed (`arm` was dropped on a free-form ask, so every arm B number this door
   reported was unattributable). Gate: 507 kit gates, 48 door probes (55 with
-  `--gpu`), 14 edit probes, 9/9 smoke kinds - all 0 FAIL. Owner step: re-run
-  `.\retire_prose.ps1` elevated, or the prose task returns at next logon.
+  `--gpu`), 14 edit probes, 9/9 smoke kinds - all 0 FAIL. The owner's elevated
+  run landed 2026-12-13, so the prose retire is DURABLE (task `Disabled`, :8081
+  closed, firewall rule off; the surviving `llama-server.exe` is the router on
+  :8082 with `-ngl 0`, not the prose lane - read the command line before stopping
+  anything).
 * **P1** voice engines in isolated venvs (`C:\forge\venv_voice\*`), each with an
   audition gate (recall/lp/cpp). Fish lanes marked licence-restricted in cards.
 * **P4 (the merge into the portal project) DONE kit-side 2026-12-11** - the kit
