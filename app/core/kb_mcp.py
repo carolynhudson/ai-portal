@@ -228,8 +228,8 @@ def call_tool(name: str, args: dict, actor: str = "portal") -> dict:
             _embed_row(row)
         if quarantined:
             row["note"] = ("recorded as PENDING: mesh writes are quarantined until the "
-                           "portal owner promotes them (Projects page, Mesh "
-                           "quarantine). Searches find it meanwhile, flagged with its status.")
+                           "portal owner promotes them (Workroom page, Agent "
+                           "facts for the knowledge base). Searches find it meanwhile, flagged with its status.")
         return _result(row)
     if name == "memory_search":
         return _result(_hybrid_search(str(args.get("query") or ""),

@@ -445,22 +445,29 @@ def test_product_logos_mark_the_product_labels():
     assert "i-llamacpp" not in kb, "the help/knowledge page wears a product logo"
 
 
-def test_the_projects_page_holds_the_mesh_quarantine():
-    """Mesh P1 (owner decisions 2026-11-07): the quarantine card lives on the
-    PROJECTS page (moved from Health by the owner, 2026-12-12: agent work —
-    and the owner's call on its writes — is read where agent work is
-    launched). Promote publishes (additive); Reject is a delete and carries
-    its confirm; the trail is the mesh's own audit record; the Health page
-    no longer renders it (no card on two pages, no poll on the old one); and
-    the kit tells remote agents their writes land quarantined, so nobody
-    re-adds a pending fact."""
-    p = (ROOT / "web" / "templates" / "projects.html").read_text()
-    assert 'id="mesh"' in p, "the mesh card is not on the Projects page"
-    assert "Mesh quarantine" in p and "Mesh trail" in p
-    assert "/api/mesh/promote" in p and "/api/mesh/reject" in p
-    assert "Reject this quarantined memory" in p, "the reject verb has no confirm gate"
+def test_the_workroom_page_holds_the_agent_facts_card():
+    """Mesh P1 (owner decisions 2026-11-07; card moved 2026-12-12 to the TOP
+    of the Workroom page and RENAMED: 'Mesh quarantine' named the source, not
+    the verb, and a reader could not say what they were promoting or why. The
+    card is 'Agent facts for the knowledge base' and the page's own prose
+    states the verbs: Publish shares the fact with every machine (searchable,
+    citable), Reject deletes. The Workroom already triages quarantined
+    posts, so the owner's calls about remote work read from one place; the
+    card renders on no other page (not two homes, no probe on the old one);
+    the reject verb keeps its confirm; and the kit tells remote agents their
+    writes land quarantined, so nobody re-adds a pending fact."""
+    w = (ROOT / "web" / "templates" / "workroom.html").read_text()
+    assert 'id="agent-facts"' in w, "the agent-facts card is not on the Workroom page"
+    assert "Agent facts for the knowledge base" in w, "the card hides what it promotes"
+    assert w.index('id="agent-facts"') < w.index("<h3>Benches</h3>"), \
+        "the agent-facts card is not at the top of the page"
+    assert "/api/mesh/promote" in w and "/api/mesh/reject" in w
+    assert "Reject this agent fact" in w, "the reject verb has no confirm gate"
+    for gone in ("health.html", "projects.html"):
+        t = (ROOT / "web" / "templates" / gone).read_text()
+        assert 'id="agent-facts"' not in t and 'id="mesh"' not in t, \
+            f"the mesh card renders on {gone} too"
     h = (ROOT / "web" / "templates" / "health.html").read_text()
-    assert 'id="mesh"' not in h, "the mesh card renders on both pages"
     assert 'code class="mono">gguf-indexer' not in h, \
         "the model store card still prescribes the dead indexer"
     kit = (ROOT / "deploy" / "windows-agent" / "AGENTS.md").read_text()

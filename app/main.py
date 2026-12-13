@@ -1222,7 +1222,8 @@ def create_app() -> FastAPI:
         # operator runs; the advisories already weigh these states.
         body["service"] = router_u
         body["comfy"] = comfy_u
-        # The Mesh quarantine card moved to the Projects page (owner,
+        # The agent-facts review card (mesh P1 quarantine) moved to the top
+        # of the Workroom page (owner,
         # 2026-12-12): agent work — and the owner's call on its writes — is
         # read where agent work is launched. The payload drops the mesh keys
         # with the card, so the Health bundle pays for nothing it renders.
@@ -1971,7 +1972,7 @@ def create_app() -> FastAPI:
 
     # --------------------------------------- mesh quarantine (mesh P1, owner ruling)
     # Remote-agent memory writes land `pending` (kb_mcp.call_tool is the law);
-    # the Projects page's Mesh quarantine card shows them here (the card
+    # the Workroom page's Agent-facts card shows them here (the card
     # moved from Health, owner 2026-12-12). Promote publishes an
     # accepted fact (additive, audited); reject deletes it (confirm, as every
     # delete). The feed is the mesh's own event trail: who knocked, what they
@@ -2053,7 +2054,14 @@ def create_app() -> FastAPI:
         return templates.TemplateResponse(request, "workroom.html", {
             "benches": benches, "bench": b, "posts": rows, "older": older,
             "shown": len(rows), "total": len(allp), "n": n, "opens": opens,
-            "count_pending": workroom.count_pending(), "kinds": workroom.KINDS})
+            "count_pending": workroom.count_pending(), "kinds": workroom.KINDS,
+            # Mesh P1 (owner, 2026-12-12): the agent-facts review card rides
+            # the page that already triages quarantined posts — the owner's
+            # calls about remote work all read from one top-of-page place.
+            # The verbs stay confirm-gated endpoints (/api/mesh/*).
+            "mesh": _mesh_state(evlimit=12),
+            "iconinbox": _iconinbox_state(),
+            "prefixwatch": health.prefixwatch()})
 
     @app.get("/api/workroom")
     def api_workroom(_=Depends(_require_auth)):
@@ -2340,15 +2348,7 @@ def create_app() -> FastAPI:
                 # the row button inert while the endpoint existed, or post to a verb that does not
                 # exist while the endpoint was down.
                 "launch": projects.launch_facts(),
-                "summary": projects.summary(),
-                # Mesh quarantine (P1, owner; card moved from Health
-                # 2026-12-12): quarantined remote writes and the mesh's own
-                # event trail, plus the two mesh-observation rows that
-                # travelled with the card. The verbs stay confirm-gated
-                # endpoints (/api/mesh/promote, /api/mesh/reject).
-                "mesh": _mesh_state(evlimit=12),
-                "iconinbox": _iconinbox_state(),
-                "prefixwatch": health.prefixwatch()}
+                "summary": projects.summary()}
 
     @app.get("/projects")
     def projects_page(request: Request, _=Depends(_require_auth)):

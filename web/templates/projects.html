@@ -18,10 +18,6 @@
 .proj-line{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;font-size:.85rem;margin:0 0 10px}
 .proj-line b{font-weight:600}
 .proj-mut{color:var(--mut);font-size:.85rem;margin:0 0 10px}
-/* the mesh card's wide tables scroll inside the card, as on Health: actor
-   names, kinds, and audit details are long. */
-.scroll{overflow-x:auto}
-.scroll table{min-width:520px}
 .proj-steps{display:grid;gap:6px;margin:8px 0}
 .proj-more{margin:10px 0}
 .proj-field{display:block;margin:8px 0;font-size:.95em}
@@ -203,75 +199,6 @@ button[data-inert="yes"]{opacity:.45;cursor:not-allowed}
   </div>
 </div>
 </div>
-
-<div class="card" id="mesh">
-  <h3>Mesh quarantine</h3>
-  {# Mesh P1 (owner ruling): remote-agent memory writes land pending; Promote
-     publishes (additive, audited), Reject deletes (confirm, as every delete).
-     The trail below is the mesh's own event record. The card moved from the
-     Health page to this page (owner, 2026-12-12): the quarantine is the
-     owner's half of agent work, and agent work lives in the Projects menu. #}
-  {% if mesh.pending %}
-  <div class="scroll"><table>
-    <tr><th>fact</th><th>from</th><th>age</th><th></th></tr>
-    {% for p in mesh.pending %}
-    <tr>
-      <td style="max-width:34rem">{{ p.text[:160] }}{% if p.text|length > 160 %}…{% endif %}
-        {% if p.tags %}<span class="proj-mut">[{{ p.tags }}]</span>{% endif %}</td>
-      <td class="mono">{{ p.actor }}{% if p.source %}<span class="proj-mut"> · {{ p.source }}</span>{% endif %}</td>
-      <td>{{ p.ago }}</td>
-      <td style="white-space:nowrap">
-        <button class="ghost" style="padding:4px 10px;font-size:13px"
-                onclick="meshVerb('/api/mesh/promote', {{ p.id }}, false)">Promote</button>
-        <button class="ghost" style="padding:4px 10px;font-size:13px"
-                onclick="meshVerb('/api/mesh/reject', {{ p.id }}, true)">Reject</button>
-      </td>
-    </tr>
-    {% endfor %}
-  </table></div>
-  {% else %}
-  <p class="proj-mut">nothing quarantined — a remote agent's write lands here for your call
-    (tokens and scopes: Settings → Mesh identities).</p>
-  {% endif %}
-  <div class="kv"><span class="k">quarantined now</span><b>{{ mesh.count_pending }}</b></div>
-  {# The forge-finals drop zone: files arrive by the owner's hands (the mesh
-     door carries words, not bytes); this row answers "did they land?". #}
-  <div class="kv"><span class="k">icon finals inbox</span><b>
-    {%- if iconinbox.count %} {{ iconinbox.count }} PNG ({{ iconinbox.bytes // 1024 }} KB), newest
-      {{ iconinbox.newest }} · {{ iconinbox.age_s|dur }} ago
-    {%- else %} empty — {{ iconinbox.dir }}{% endif %}</b></div>
-  {# Comcast rotates the delegated IPv6 prefix; the router's IPv6 DNS fields
-     are static GUAs, so a rotation stales them — this row is the alert with
-     the paste strings (PIHOLE_MESH_PLAN §14). #}
-  <div class="kv"><span class="k">mesh IPv6 prefix</span><b>
-    {%- if prefixwatch.changed %} ROTATED {{ prefixwatch.prev }} → {{ prefixwatch.prefix }} — re-paste router IPv6 DNS: {{ prefixwatch.pastes }}
-    {%- elif prefixwatch.prefix %} {{ prefixwatch.prefix }} — stable
-    {%- else %} not probed — press refresh (probes pihole.home.lan over ssh){% endif %}</b></div>
-  <h3 style="margin-top:14px">Mesh trail</h3>
-  {% if mesh.events %}
-  <div class="scroll"><table>
-    <tr><th>who</th><th>what</th><th>detail</th><th>ago</th></tr>
-    {% for e in mesh.events %}
-    <tr><td class="mono">{{ e.actor }}</td><td>{{ e.kind }}</td>
-      <td class="mono">{{ e.detail }}</td><td>{{ e.ago }}</td></tr>
-    {% endfor %}
-  </table></div>
-  {% else %}
-  <p class="proj-mut">no mesh traffic yet.</p>
-  {% endif %}
-</div>
-
-<script>
-async function meshVerb(path, id, isReject) {
-  if (isReject && !confirm("Reject this quarantined memory? It is deleted, not hidden."))
-    return;
-  const r = await fetch(path, {method: "POST",
-    headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({id: id, confirm: true})});
-  if (r.ok) location.reload();
-  else alert(((await r.json()) || {}).detail || ("mesh call failed: " + r.status));
-}
-</script>
 
 <div id="proj-op" hidden>
   <div class="card">
