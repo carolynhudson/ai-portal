@@ -1,0 +1,221 @@
+"""mesh P4: authenticated discovery and credential brokering
+(docs/MESH_SERVICE_BROKER.md).
+
+The gap these tests exist for: issuing a mesh token produced a paste
+the owner carried to the box by hand, and nothing on the mesh side
+could answer "what services exist and where does my credential go".
+The pins below are the promises that make discovery+fetch safe to
+expose on the door:
+
+  * the empty allowlist default fetches nothing - the owner's naming
+    is the grant;
+  * fetch serves allowlisted records and refuses the rest, naming
+    the law; the audit names the record, never the value;
+  * mesh_services degrades per lane and lists names, never values;
+  * delivery at issue lands agent-token-<name> addressed to the
+    node; a hub failure degrades to the paste and never fails the
+    issue; revoke rm's the record;
+  * issuing is not a door tool at any scope.
+"""
+from __future__ import annotations
+
+import json
+import sqlite3
+import threading
+
+import pytest
+
+from app.core import agents, db, kb_http, meshhub, meshplace, meshsvc, portalsettings
+
+
+@pytest.fixture()
+def mesh_db(monkeypatch, tmp_path):
+    """A private base: same schema and migrations, no portal rows."""
+    conn = sqlite3.connect(str(tmp_path / "mesh.db"))
+    conn.row_factory = sqlite3.Row
+    monkeypatch.setattr(db._local, "conn", conn, raising=False)
+    db.init()
+    yield conn
+
+
+@pytest.fixture()
+def mesh_routes(monkeypatch, tmp_path):
+    """Route-level isolation: TestClient answers from an AnyIO worker
+    thread, where a main-thread conn patch is invisible and the fallback
+    is the suite-wide db. Redirecting db.DB (plus a fresh thread-local)
+    gives every worker thread a per-test base, schema law included -
+    rows written through the door cannot arrive at any later test."""
+    monkeypatch.setattr(db, "DB", tmp_path / "portal.db")
+    monkeypatch.setattr(db, "_local", threading.local())
+
+
+def events_of(conn) -> list[tuple[str, str]]:
+    return [(r["kind"], r["detail"]) for r in
+            conn.execute("SELECT kind, detail FROM events ORDER BY id").fetchall()]
+
+
+def test_record_for_follows_the_hub_slug_law():
+    assert meshsvc.record_for("RainbowBlock-Audio") == "agent-token-rainbowblock-audio"
+
+
+# ------------------------------------------------------------------ allowlist
+
+def test_the_empty_default_fetches_nothing(mesh_db):
+    assert meshsvc.fetchable() == []
+    out = meshsvc.fetch("subagent-key", actor="agent:anyone")
+    assert "allowlist" in out["error"]
+
+
+def test_the_allowlist_names_hub_slugs_only(mesh_db):
+    bad = portalsettings.set_value("mesh_agent_secrets", "agent-token-forge, Subagent_Key")
+    assert not bad["ok"] and "slug" in bad["error"]
+    v = portalsettings.set_value("mesh_agent_secrets", "agent-token-forge, subagent-key,agent-token-forge")
+    assert v["ok"] and v["value"] == "agent-token-forge,subagent-key"
+    assert meshsvc.fetchable() == ["agent-token-forge", "subagent-key"]
+
+
+def test_mesh_fetch_serves_allowlisted_records_only(mesh_db, monkeypatch):
+    portalsettings.set_value("mesh_agent_secrets", "agent-token-forge")
+    seen: dict = {}
+
+    def fake_get_text(name: str) -> str:
+        seen["name"] = name
+        return "tok-12345"
+
+    monkeypatch.setattr(meshhub, "get_text", fake_get_text)
+    out = meshsvc.fetch("Agent-Token-Forge", actor="agent:rainbowblock-audio")
+    assert out["value"] == "tok-12345" and seen["name"] == "agent-token-forge"
+    den = meshsvc.fetch("subagent-key", actor="agent:rainbowblock-audio")
+    assert "allowlist" in den["error"]
+
+    evs = events_of(mesh_db)
+    kinds = [k for k, _ in evs]
+    assert "mesh.fetch" in kinds and "mesh.fetch.denied" in kinds
+    assert all("tok-12345" not in d for _, d in evs), "the audit names records, never values"
+
+
+# -------------------------------------------------------------------- services
+
+def test_services_degrades_per_lane_and_never_shows_values(mesh_db, monkeypatch):
+    def dead_nodes():
+        raise meshhub.MeshHubError("meshctl not installed")
+
+    monkeypatch.setattr(meshhub, "nodes", dead_nodes)
+    monkeypatch.setattr(meshhub, "listing", lambda: [
+        {"name": "subagent-key", "kind": "secret", "size": 40,
+         "recipients": ["halo", "forge"], "updated": 0}])
+    monkeypatch.setattr(meshplace, "bundle", lambda force=False: {"nodes": [
+        {"ok": True, "url": "http://rainbowblock.home.lan:8092", "node": "rainbowblock",
+         "cards": [{"id": "audio-forge", "display": "Audio forge MCP", "health": "ok",
+                    "pref": "high"}]},
+        {"ok": False, "url": "http://down.home.lan:8092", "error": "ConnectError"}]})
+    b = meshsvc.services(actor="agent:rainbowblock-audio")
+    assert b["hub"]["ok"] is False and "meshctl" in b["hub"]["error"]
+    assert b["records"]["ok"] and b["records"]["records"][0]["name"] == "subagent-key"
+    by_node = {d.get("node"): d for d in b["doors"]}
+    assert by_node["rainbowblock"]["cards"][0]["id"] == "audio-forge"
+    by_url = {d["url"]: d for d in b["doors"]}
+    assert by_url["http://down.home.lan:8092"]["error"] == "ConnectError"
+    assert b["fetchable"] == []
+    assert all("data" not in r for r in b["records"]["records"]), \
+        "the listing carries names and sizes, never ciphertext"
+
+
+# ---------------------------------------------------------------------- door
+
+class Req:
+    """The slice of a request the door reads: method, headers, cookies."""
+
+    def __init__(self, method="POST", headers=None, cookies=None):
+        self.method = method
+        self.headers = {k.lower(): v for k, v in (headers or {}).items()}
+        self.cookies = cookies or {}
+
+
+def call(door_req, payload):
+    return kb_http.handle_request(door_req, json.dumps(payload).encode())
+
+
+def body_of(resp):
+    return json.loads(resp.body)
+
+
+def test_a_read_token_sees_and_can_call_the_mesh_tools(mesh_db):
+    tok = agents.issue("rainbowblock-audio", "rainbowblock.home.lan", ("read",))[1]
+    req = Req(headers={"authorization": f"Bearer {tok}"})
+    lst = body_of(call(req, {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}))
+    names = {t["name"] for t in lst["result"]["tools"]}
+    assert {"mesh_services", "mesh_fetch"} <= names
+    got = body_of(call(req, {"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+                             "params": {"name": "mesh_fetch",
+                                        "arguments": {"name": "subagent-key"}}}))
+    assert "allowlist" in got["result"]["content"][0]["text"]
+
+
+def test_issuing_a_credential_is_not_a_door_tool_at_any_scope(mesh_db):
+    tok = agents.issue("rainbowblock-forge", "rainbowblock.home.lan",
+                       ("read", "write"))[1]
+    req = Req(headers={"authorization": f"Bearer {tok}"})
+    lst = body_of(call(req, {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}))
+    names = {t["name"] for t in lst["result"]["tools"]}
+    assert not {"mesh_put", "mesh_issue", "mesh_share", "mesh_rm"} & names
+
+
+# ------------------------------------------------------------- deliver/revoke
+
+def _authed_client():
+    from fastapi.testclient import TestClient
+
+    from app.core import config as cfg
+    from app.main import app
+    c = TestClient(app)
+    c.cookies.set(cfg.COOKIE_NAME, cfg.make_token(cfg.load()))
+    return c
+
+
+def test_issue_with_deliver_to_lands_in_the_hub_and_revoke_rm_it(mesh_routes, monkeypatch):
+    put_calls: list = []
+    rm_calls: list = []
+    monkeypatch.setattr(meshhub, "put", lambda name, data, recipients=None,
+                        kind="secret": put_calls.append((name, data, recipients)))
+    monkeypatch.setattr(meshhub, "rm", lambda name: rm_calls.append(name))
+    c = _authed_client()
+    r = c.post("/api/settings/agents/issue",
+               json={"name": "rainbowblock-audio", "machine": "rainbowblock.home.lan",
+                     "scopes": "read,write", "confirm": True, "deliver_to": "Forge"})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    d = body["delivery"]
+    assert d["ok"] and d["record"] == "agent-token-rainbowblock-audio" and d["node"] == "forge"
+    assert put_calls == [("agent-token-rainbowblock-audio", body["token"].encode(),
+                          ["forge"])]
+    assert d["fetch_with"] == "meshctl get agent-token-rainbowblock-audio"
+
+    r = c.post("/api/settings/agents/revoke",
+               json={"name": "rainbowblock-audio", "confirm": True})
+    assert r.status_code == 200
+    assert r.json()["hub_record"]["ok"] is True
+    assert rm_calls == ["agent-token-rainbowblock-audio"]
+
+
+def test_delivery_failure_degrades_to_the_paste_never_fails_the_issue(mesh_routes,
+                                                                      monkeypatch):
+    def boom(*a, **k):
+        raise meshhub.MeshHubError("all hubs failed: 401")
+
+    monkeypatch.setattr(meshhub, "put", boom)
+    c = _authed_client()
+    r = c.post("/api/settings/agents/issue",
+               json={"name": "rainbowblock-audio", "scopes": "read",
+                     "confirm": True, "deliver_to": "forge"})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert len(body["token"]) >= 32, "the issue stands; delivery failure is a note"
+    assert body["delivery"]["ok"] is False and "paste" in body["delivery"]["error"]
+
+
+def test_a_plain_issue_carries_no_delivery_block(mesh_routes):
+    c = _authed_client()
+    r = c.post("/api/settings/agents/issue",
+               json={"name": "plain", "scopes": "read", "confirm": True})
+    assert r.status_code == 200 and "delivery" not in r.json()

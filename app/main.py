@@ -42,6 +42,7 @@ from .core import (
     meshllm,
     meshplace,
     meshstatus,
+    meshsvc,
     svc_actions,
     db,
     harnessctl,
@@ -228,14 +229,22 @@ class PortalSettingBody(BaseModel):
 
 class AgentIssueBody(BaseModel):
     """Issue a mesh identity. `confirm` because the response carries a live
-    token; scopes is the door's policy string ("read" | "read,write")."""
+    token; scopes is the door's policy string ("read" | "read,write").
+    `deliver_to` (a mesh node name, e.g. 'forge') also lands the token in
+    the hub as record agent-token-<name> addressed to that node, so the
+    box can `meshctl get` it — the paste becomes optional (mesh P4,
+    docs/MESH_SERVICE_BROKER.md). Delivery failure never fails the issue."""
     name: str
     machine: str = ""
     scopes: str = "read"
     confirm: bool = False
+    deliver_to: str = ""
 
 
 class AgentRevokeBody(BaseModel):
+    """Revoke an identity at the door. Revoking also rm's the hub record
+    the token was delivered to (store hygiene: a dead credential stops
+    being fetchable); a hub failure never blocks the door revocation."""
     name: str
     confirm: bool = False
 
@@ -1950,7 +1959,9 @@ def create_app() -> FastAPI:
         return {"agent": row, "token": token,
                 "snippet": json.dumps({
                     "type": "remote", "url": "http://192.168.1.228:8090/api/mcp",
-                    "headers": {"Authorization": f"Bearer {token}"}}, indent=2)}
+                    "headers": {"Authorization": f"Bearer {token}"}}, indent=2),
+                **({"delivery": meshsvc.deliver(row["name"], token, body.deliver_to)}
+                   if body.deliver_to.strip() else {})}
 
     @app.post("/api/settings/agents/revoke")
     def api_settings_agents_revoke(body: AgentRevokeBody, _=Depends(_require_auth)):
@@ -1960,7 +1971,7 @@ def create_app() -> FastAPI:
         if not agents.revoke(body.name):
             raise HTTPException(status_code=404,
                                 detail=f"no active identity named {body.name!r}")
-        return {"ok": True, "name": body.name}
+        return {"ok": True, "name": body.name, "hub_record": meshsvc.undeliver(body.name)}
 
     # --------------------------------------- mesh quarantine (mesh P1, owner ruling)
     # Remote-agent memory writes land `pending` (kb_mcp.call_tool is the law);
