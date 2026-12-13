@@ -93,14 +93,24 @@ def _node(url: str, tok: str) -> dict:
         cards = caps.get("cards") or []
         for c in cards:
             c["pref"] = _pref(c)
-        leases = {}
+        leases, services = {}, []
         try:  # a status failure must not kill the cards -- lanes degrade alone
-            leases = (mcp_tool(url, "mesh_status", {}, tok) or {}).get("leases") or {}
+            st = mcp_tool(url, "mesh_status", {}, tok) or {}
+            leases = st.get("leases") or {}
+            # The node's registry rows (services.json via mesh_status): the
+            # announcement surface for services the card lane does not cover
+            # (the audio forge door has no cards until meshd grows the lane,
+            # NODE_CONTRACT P3). One harvest per door -- mesh_status was
+            # already being called for leases; services ride the same call.
+            services = [{"id": s.get("id"), "display": s.get("display"),
+                         "kind": s.get("kind"), "port": s.get("port"),
+                         "status": s.get("status"), "observed": s.get("observed")}
+                        for s in ((st.get("services") or {}).get("services") or [])]
         except Exception as e:  # noqa: BLE001 -- the lane names its own truth
             leases = {"error": f"{type(e).__name__}: {e}"[:120]}
         return {"ok": True, "url": url, "node": caps.get("node") or url,
                 "router_url": caps.get("router_url") or "",
-                "cards": cards, "leases": leases,
+                "cards": cards, "leases": leases, "services": services,
                 "policy": "minor-assistant (owner, mem 210)"
                           if (caps.get("node") in _MINOR_ASSISTANT) else ""}
     except Exception as e:  # noqa: BLE001 -- doors degrade with reasons

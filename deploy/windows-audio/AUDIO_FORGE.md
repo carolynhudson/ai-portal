@@ -12,8 +12,10 @@ values. This file is the lane map; the image forge's lane map lives in
 Next: the voice lane (P1, the audition gate), the per-row decisions on the 8
 seed-0 colour failures of the P0.7 set run (0-GPU replay first), an arm B dose
 that survives the ladder (its renders land 2.83 dB under the rung and want a
-declick), P2 (the portal's own MCP row for the door) and P3 (meshd
-audio cards). **The owner's elevation step is DONE 2026-12-13**: the elevated
+declick), P2 (the portal's MCP row - the JSON now ships in
+`docs/MESH_AUDIO_FORGE.md`, the owner adds the config row) and P3 (meshd
+audio cards; the portal-side card MAPPING + registry-row enumeration landed
+2026-12-13, P4b). **The owner's elevation step is DONE 2026-12-13**: the elevated
 `.\retire_prose.ps1` printed `task State=Disabled`, `firewall rule Enabled=False`
 and the retire is verified durable (checked after: task Disabled, 0 listeners on
 :8081, GPU 2163 MiB used / 8865 free, meshd `safe` free 9103). The one surviving
@@ -1268,6 +1270,26 @@ response.
     is no UI page for this, it is a config row like the agent kit's `halo-kb`
     door), and a **git remote for `C:\forge\kit`** (until one exists the merge
     is a manual copy, which is how drift starts).
+  * **P4b (the deployable module + mesh enumeration) 2026-12-13:** the fresh-node
+    lane became executable - **`install_audio_forge.ps1`** (idempotent: base
+    forge precondition, ComfyUI >= 0.22 measured from `pyproject.toml`, pinned
+    deps, models via `fetch_models.ps1 -Manifest audio_files.json`, firewall,
+    task, start, `verify_audio.ps1`; `-CheckOnly` = audit lane, measured 8/8
+    PASS here) and **`requirements-audio.txt`** (numpy 2.5.4 / scipy 1.18.1 /
+    soundfile 0.14.0 / soxr 1.2.0 - the versions the 507 gates run on). Portal
+    side, in the clone (branch `audio-forge-kit`): the **P3 card mapping**
+    (meshd 0.3.2 v0 cards render: `service->id`, `kind+service->display`,
+    `state->health`) and the **registry-row harvest** - `meshplace` now reads
+    the services rows from the `mesh_status` call it ALREADY makes, and
+    `meshsvc.services()` shows them to door-authenticated identities. That is
+    the answer to the one-`remote_forge_url` shape: a node announces every
+    service (audio door `port: 8097, observed: running`) through its registry,
+    the portal enumerates doors, no per-service portal setting. The lane is
+    documented in **`docs/MESH_AUDIO_FORGE.md`** (indexed in DOC_ORDER): door
+    law, discovery law, the harness MCP row JSON, install order, gates. New
+    gates: `test_meshplace` (rows ride the status call), `test_meshsvc` (v0
+    mapping + rows shown), `test_windows_audio` REQUIRED + the installer's
+    ASCII/PS7 gates.
 
 ## Laws inherited (each cost money somewhere)
 

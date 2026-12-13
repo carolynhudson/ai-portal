@@ -49,6 +49,20 @@ no custom node installed; this box runs 0.43.0).
 
 ## Steps on a fresh box
 
+One command, then read its output:
+
+```powershell
+cd C:\forge\kit
+Set-ExecutionPolicy -Scope Process Bypass -Force
+.\parse_check.ps1                      # every .ps1 must print PARSE OK
+.\install_audio_forge.ps1              # checks -> pip -> models -> firewall -> task -> start -> verify_audio
+.\tools\audio_smoke.ps1                # GPU liveness: 9 kinds, exit 0
+```
+
+`install_audio_forge.ps1` is the same order the block below spells out
+(idempotent; `-CheckOnly` runs every check and changes nothing;
+`-SkipModels` / `-IncludeExtra` steer the 12 GB fetch). The manual lane:
+
 ```powershell
 cd C:\forge\kit
 Set-ExecutionPolicy -Scope Process Bypass -Force
@@ -56,7 +70,7 @@ Set-ExecutionPolicy -Scope Process Bypass -Force
 
 # the two venv deps ComfyUI's requirements do not carry (soundfile 0.14.0,
 # soxr 1.2.0 measured here). Bare "python" is the WindowsApps stub: use the venv.
-C:\forge\venv\Scripts\python.exe -m pip install soundfile soxr
+C:\forge\venv\Scripts\python.exe -m pip install -r .\requirements-audio.txt
 
 # 3.5 GB bring-up trio (small_sfx 2165 MB, t5gemma TE 1132 MB, medium 8795 MB
 # measured); add -Sections audio_hf,audio_hf_extra for the base/music tiers.

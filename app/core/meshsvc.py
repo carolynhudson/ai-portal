@@ -69,10 +69,22 @@ def services(actor: str = "portal") -> dict:
     place = meshplace.bundle()
     out["doors"] = [{k: d.get(k) for k in ("ok", "node", "url") if d.get(k)}
                     | ({"error": d["error"]} if not d.get("ok") else
-                       {"cards": [{"id": c.get("id"), "display": c.get("display"),
-                                   "health": c.get("health"), "pref": c.get("pref"),
+                       {"cards": [{"id": c.get("id") or c.get("service"),
+                                   "display": c.get("display") or " ".join(
+                                       x for x in (c.get("kind"), c.get("service")) if x),
+                                   "health": c.get("health") or c.get("state"),
+                                   "pref": c.get("pref"),
                                    "auth": c.get("auth", "")}
-                                  for c in d.get("cards", [])]})
+                                  for c in d.get("cards", [])],
+                        # meshd 0.3.2 cards are schema v0 (service/kind/state, no
+                        # id/display/health) - the mapping above is what makes
+                        # them render. The registry rows (services.json via
+                        # mesh_status) ride beside the cards: they are how a
+                        # node announces a service the CARD lane does not cover
+                        # (the audio forge door has no cards until meshd grows
+                        # the lane - NODE_CONTRACT, P3), and they carry the
+                        # port: the enumeration answer to one remote_forge_url.
+                        "services": d.get("services", [])})
                     for d in place.get("nodes", [])]
     try:
         out["records"] = {"ok": True, "records": meshhub.listing()}

@@ -53,6 +53,7 @@ DOC_ORDER = [
     ("NODE_CONTRACT.md", "Node contract — the mini-portal spec: six interfaces every mesh node implements (health, registry, caps, leases, update, manage) + service cards + pack law"),
     ("PIHOLE_MESH_PLAN.md", "Pi-hole pair — measured inventory, HA research (keepalived VIP, DHCP options, sync), and the M0-M4 mesh/CA install plan with acceptance tests"),
 ("MESH_SERVICE_BROKER.md", "Mesh service broker — authenticated discovery and credential brokering: door tools, owner-allowlisted fetch, delivered agent tokens"),
+    ("MESH_AUDIO_FORGE.md", "Audio forge on the mesh - the door, the registry row, the install lane, the harness MCP row"),
 ]
 
 _HEADING = re.compile(r"^(#{1,6})\s+(.*)$")

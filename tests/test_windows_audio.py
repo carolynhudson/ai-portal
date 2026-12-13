@@ -42,7 +42,8 @@ SECRET = re.compile(r"Bearer\s+(?!PASTE-TOKEN)[A-Za-z0-9_\-\.]{20,}"
 
 REQUIRED = [
     "README.md", "AUDIO_FORGE.md", "parse_check.ps1",
-    "audio_files.json", "audio_mcp.json",
+    "audio_files.json", "audio_mcp.json", "requirements-audio.txt",
+    "install_audio_forge.ps1",
     "start_audio_mcp.ps1", "restart_audio_mcp.ps1", "register_audio_mcp_autostart.ps1",
     "firewall_audio_mcp.ps1", "verify_audio.ps1",
     "tools/audio_mcp.py", "tools/audio_smoke.ps1", "tools/fetch_models.ps1",

@@ -1,0 +1,14 @@
+# requirements-audio.txt - the audio forge's own venv deps, pinned at the
+# versions the RainbowBlock bring-up runs and the suites characterize with
+# (pip freeze, 2026-12-13). The audio door (tools\audio_mcp.py) is stdlib-only;
+# the DSP kit (audio\kit.py) imports numpy, scipy.signal, soundfile, and
+# kit.resample rides soxr. numpy/scipy are in ComfyUI's own requirements (the
+# image forge installer builds that venv) - pinned here too so a fresh node
+# lands the SAME numbers the 507 kit gates were measured on, not a drift.
+#
+# Install (the venv python, never bare "python" - that is the WindowsApps stub):
+#   C:\forge\venv\Scripts\python.exe -m pip install -r requirements-audio.txt
+numpy==2.5.4
+scipy==1.18.1
+soundfile==0.14.0
+soxr==1.2.0

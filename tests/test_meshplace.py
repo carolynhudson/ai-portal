@@ -114,6 +114,31 @@ def test_leases_aggregate(doors):
     assert b["leased"] == 2 and b["committed_vram_mib"] == 4096
 
 
+def test_registry_rows_ride_the_status_call(doors):
+    """A node announces services the CARD lane does not cover (the audio
+    forge door: no cards until meshd grows the lane, NODE_CONTRACT P3) -
+    the mesh_status registry rows are that announcement, harvested from
+    the SAME call that fetches leases: one door, one status call, and a
+    service's port is visible to the portal without a second forge URL."""
+    set_caps, _, _ = doors
+    st = dict(LEASES)
+    st["services"] = {"node": "rainbowblock", "registry_updated": "2026-12-11",
+                      "services": [
+                          {"id": "audio-mcp", "kind": "gateway",
+                           "display": "audio-forge MCP door", "port": 8097,
+                           "status": "enabled", "observed": "running"},
+                          {"id": "comfyui", "kind": "engine",
+                           "display": "ComfyUI image engine", "port": 8188,
+                           "status": "enabled", "observed": "running"}]}
+    set_caps(leases=st)
+    b = meshplace.bundle(force=True)
+    rows = {s["id"]: s for s in b["nodes"][0]["services"]}
+    assert rows["audio-mcp"]["port"] == 8097
+    assert rows["audio-mcp"]["observed"] == "running"
+    assert rows["comfyui"]["kind"] == "engine"
+    assert b["leased"] == 2, "leases still harvest from the same response"
+
+
 def test_mesh_status_failure_keeps_cards(doors):
     set_caps, _, monkeypatch = doors
 

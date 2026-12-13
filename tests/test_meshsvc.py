@@ -58,6 +58,31 @@ def test_record_for_follows_the_hub_slug_law():
     assert meshsvc.record_for("RainbowBlock-Audio") == "agent-token-rainbowblock-audio"
 
 
+def test_meshd_v0_cards_are_mapped_and_registry_rows_ride(mesh_db, monkeypatch):
+    """meshd 0.3.2 emits schema v0 cards (service/kind/state - no id/
+    display/health keys). The door's card view must map them (service->id,
+    kind+service->display, state->health) and show the mesh_status registry
+    rows beside them: that is how the audio forge door becomes visible over
+    the mesh - a node announces what it runs, the portal does not hand-pin
+    one forge URL per service (P3 mapping + the enumeration the owner asked
+    for, measured against the live node on 2026-12-13)."""
+    monkeypatch.setattr(meshhub, "nodes", lambda: [])
+    monkeypatch.setattr(meshhub, "listing", lambda: [])
+    monkeypatch.setattr(meshplace, "bundle", lambda force=False: {"nodes": [
+        {"ok": True, "url": "http://rainbowblock.home.lan:8092", "node": "rainbowblock",
+         "cards": [{"service": "z_image", "kind": "image-forge", "state": "idle",
+                    "pref": "low"}],
+         "services": [{"id": "audio-mcp", "display": "audio-forge MCP door",
+                       "kind": "gateway", "port": 8097, "status": "enabled",
+                       "observed": "running"}]}]})
+    b = meshsvc.services(actor="agent:rainbowblock-audio")
+    d = b["doors"][0]
+    assert d["cards"][0]["id"] == "z_image"
+    assert d["cards"][0]["display"] == "image-forge z_image"
+    assert d["cards"][0]["health"] == "idle"
+    assert d["services"][0]["id"] == "audio-mcp" and d["services"][0]["port"] == 8097
+
+
 # ------------------------------------------------------------------ allowlist
 
 def test_the_empty_default_fetches_nothing(mesh_db):
