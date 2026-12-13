@@ -1144,3 +1144,38 @@ node - says `.home.lan`; machine settings keep pinning the **static-lease IP**
 (firewall rules bind `192.168.1.228`: a name rule freezes the IP it resolved at
 add time, and the firewall does not speak mDNS). `tests/test_windows_audio.py`
 gates both halves of that sentence.
+
+**The VRAM truth law (measured 2026-12-12, this 2080 Ti / Windows 11):** every
+PER-PROCESS CUDA view of free VRAM lies on this box. With nvidia-smi and meshd
+(nvml) reporting **342 MiB free**, ComfyUI's `/system_stats` reported **9063 MiB
+free** and a fresh `torch.cuda.mem_get_info()` reported **7868 MiB** - WDDM shows
+a process its own pool, not the device. Consequence, measured the same minute:
+`mesh_lease` denied a 2048 MiB ask ("free 347 MiB") while the audio door's
+`/health` advertised 9057 MiB, so a portal agent trusting the door would commit
+work the node's own lease authority refuses. LAW: the door's advertised
+headroom is the DEVICE number, asked from meshd's open `/healthz` (the node's
+lease authority, nvml) - key `vram_free_mib`, with `vram_source` naming it; the
+engine's pool reading ships beside it as `vram_free_engine_pool_mib` and is
+never a commit budget. The idle FREE decision keeps using the pool number,
+because that question is "is the engine holding models". Gated by
+`verify_door.py::vram_truth_law` (door vs meshd, 1024 MiB tolerance) and by
+`tests/test_windows_audio.py`.
+
+Two bugs that law caught in my own door, both fixed and both honest to name:
+`supervisor_loop` divided an already-MiB value by 1048576 a second time, so the
+idle test `free_mib < 10` could never be false - the door called `POST /free` on
+every 10 s idle tick (201 frees in two days) and, worse, on every tick a mesh
+lease was committed, fighting the lease it is supposed to yield to. And
+`verify_door.py`'s GPU-lane idle gate asserted `vram_free_mib >= 9000`, which it
+passed only by reading the WDDM pool number: a PASS bought with a lie.
+
+**The mesh's view of this node (measured 2026-12-12, open for the owner):** the
+node reports `verdict.state = busy` with 342-700 MiB free, because ~10 GiB of
+VRAM is held by the RETIRED `llama-prose` lane (port 8081, a `llama-server` in
+the GPU compute-app list; the router at 8082 is NOT the holder - `/props` says
+`model_path: "none"` and every model `unloaded`). At meshd's floor
+(`vram_free_min_mib: 3072`) the node can therefore never grant a GPU lease: the
+mesh sees the forge as permanently busy. `mesh_service` will not stop
+`llama-prose` for me (not on the deny-list, but stopping a lane is the owner's
+call). Fixing that is the difference between a forge that answers and a forge
+the mesh can route GPU work to.

@@ -124,6 +124,43 @@ def replay_subject():
     return None, None, None, None
 
 
+def vram_truth_law(url):
+    """VRAM NAMING LAW (measured 2026-12-12, this 2080 Ti / Windows 11): a door
+    must advertise the headroom the node's lease authority will actually commit.
+    The device's free VRAM is nvml's (meshd's open /healthz); the engine's own
+    pool reading is a per-process WDDM view and measured 9063 MiB "free" on a
+    device with 342 MiB free - and a fresh torch.cuda.mem_get_info() said 7868.
+    So the gate is: the door's `vram_free_mib` tracks meshd's number, it names
+    its source, and the pool reading ships labelled as NOT headroom."""
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:8092/healthz", timeout=8) as r:
+            mz = json.loads(r.read())
+    except Exception as exc:                               # noqa: BLE001
+        fails[0] += 1
+        print("FAIL %-26s meshd /healthz unreachable: %s" % ("vram truth source", exc))
+        return
+    mesh_free = (mz.get("verdict") or {}).get("free_vram_mib")
+    h = call(url, "audio_health")
+    d = json.loads(h["text"]) if h.get("text", "").strip().startswith("{") else {}
+    door_free = d.get("vram_free_mib")
+    pool = d.get("vram_free_engine_pool_mib")
+    src = d.get("vram_source") or ""
+    print("PASS %-26s meshd(nvml)=%s MiB  door=%s MiB  engine pool=%s MiB  "
+          "node_state=%s  source=%s" % ("vram truth law", mesh_free, door_free, pool,
+                                        d.get("node_state"), src))
+    if door_free is None:
+        fails[0] += 1
+        print("FAIL %-26s the door reports no device vram_free_mib" % "vram truth law")
+    elif mesh_free is not None and abs(door_free - mesh_free) > 1024:
+        fails[0] += 1
+        print("FAIL %-26s door says %s MiB, the lease authority says %s MiB"
+              % ("vram truth law", door_free, mesh_free))
+    if pool is None or "nvml" not in src:
+        fails[0] += 1
+        print("FAIL %-26s the pool reading is unlabelled (source %r) - the WDDM "
+              "number must never be the advertised headroom" % ("vram truth law", src))
+
+
 def cpu_probes(url):
     rep = rpc(url, "initialize", {"protocolVersion": "2025-03-26", "capabilities": {},
                                  "clientInfo": {"name": "verify_door", "version": "1"}})
@@ -145,6 +182,7 @@ def cpu_probes(url):
     show("audio_health", call(url, "audio_health"),
          ["ok", "engine_up", "vram_total_mib", "vram_free_mib", "pytorch_version",
           "stats.renders"])
+    vram_truth_law(url)
     show("audio_caps", call(url, "audio_caps"),
          ["contract.samplerate", "contract.subtype", "contract.channels_one_shot",
           "ceiling_dbfs", "ops", "rooms", "kinds", "engines.A.label"])
@@ -297,11 +335,16 @@ def gpu_probes(url):
         for f in (r.get("failures") or [])[:6]:
             print("     gate: %s" % str(f)[:180])
     h = show("audio_health after the jobs", call(url, "audio_health"),
-             ["vram_free_mib", "ram_free_mib", "stats.renders", "stats.frees"])
-    if h and (h.get("vram_free_mib") or 0) < 9000:
+             ["vram_free_mib", "vram_free_engine_pool_mib", "ram_free_mib",
+              "stats.renders", "stats.frees"])
+    # The idle law is about the ENGINE: it must hand its pool back after a job.
+    # (Gate fixed 2026-12-12: this used to test `vram_free_mib >= 9000`, which it
+    # passed by reading the WDDM pool number on a device with 342 MiB free - a PASS
+    # bought with a lie. Device headroom is gated against meshd by vram_truth_law.)
+    if h and (h.get("vram_free_engine_pool_mib") or 0) < 9000:
         fails[0] += 1
-        print("FAIL %-26s the door kept the VRAM (%s MiB free)"
-              % ("idle law after a job", h.get("vram_free_mib")))
+        print("FAIL %-26s the engine kept its VRAM (%s MiB pool free)"
+              % ("idle law after a job", h.get("vram_free_engine_pool_mib")))
 
 
 def main():

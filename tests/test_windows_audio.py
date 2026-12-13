@@ -279,6 +279,40 @@ def test_the_name_law_holds_in_the_kit():
     assert "rainbowblock.home.lan" in texts["README.md"], "the node names itself resolvable"
 
 
+def test_the_vram_truth_law_ships_with_the_door():
+    """Measured 2026-12-12 on this 2080 Ti / Windows 11: every PER-PROCESS CUDA
+    view of free VRAM lies. nvidia-smi and meshd (nvml) reported 342 MiB free
+    while ComfyUI's /system_stats reported 9063 MiB and a fresh
+    `torch.cuda.mem_get_info()` reported 7868 MiB - WDDM shows a process its own
+    pool, not the device. A door advertising the pool number invites the portal
+    to commit work the node's own lease authority refuses (measured the same
+    minute: `mesh_lease` 2048 MiB -> denied, "free 347 MiB"). So the deploy door
+    must ask meshd for DEVICE vram, name its source, label the pool number as
+    not-headroom, and never convert bytes->MiB twice: the double division made
+    the idle test vacuous (201 frees in two days, and a yield loop fighting the
+    very lease it is supposed to respect)."""
+    door = (KIT / "tools/audio_mcp.py").read_text(encoding="utf-8")
+    suite = (KIT / "audio/verify_door.py").read_text(encoding="utf-8")
+    assert "MESH_HEALTHZ" in door and "/healthz" in door, (
+        "the door must ask the node's lease authority (meshd, nvml) for device VRAM")
+    assert "vram_free_engine_pool_mib" in door, (
+        "the engine's pool reading ships, labelled - it is not a commit budget")
+    assert "vram_source" in door, "the door names where its VRAM number came from"
+    sup = door.split("def supervisor_loop")[1].split("def ")[0]
+    # Check CODE, not prose: the comment that explains the old bug names the
+    # divisor, and a gate that fails on an explanation teaches nothing.
+    sup_code = "\n".join(ln for ln in sup.splitlines() if not ln.strip().startswith("#"))
+    assert "1048576" not in sup_code, (
+        "engine_status already converts BYTES -> MiB; dividing by 1048576 again "
+        "made the idle threshold impossible to fail")
+    assert "vram_free_engine_pool_mib" in sup, (
+        "the FREE decision reads the pool; the ADVERTISED headroom is the device")
+    assert "def vram_truth_law" in suite, (
+        "the door's VRAM claim is gated against meshd's number, not trusted")
+    assert "vram_free_engine_pool_mib" in suite, (
+        "the GPU-lane idle gate measures the engine's pool, not the WDDM number")
+
+
 def test_the_lanes_are_declared_with_their_measured_state():
     """The kit states which lane is live and which is planned, with the
     measured number each claim rests on (P0.2's VRAM table, the 11 GiB card).

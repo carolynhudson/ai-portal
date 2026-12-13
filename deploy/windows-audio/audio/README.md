@@ -160,7 +160,14 @@ fractions of the ASK (12 s) while the bed arrives at 6.02 s puts the birds on a
   `--disable-smart-memory --preview-method none`.
 - `/queue` entries are LISTS, `/free` returns an EMPTY body,
   `EmptyLatentAudio.seconds` has min 1.0 (a 0.5 s ask must ask 1.0 s and crop).
-- Idle `vram_free` after `/free`: ~10063 MiB. Models:
+- Idle `vram_free` after `/free`: ~10063 MiB **of the engine's pool**. The DEVICE
+  number is the truth and is smaller: measured 2026-12-12, nvidia-smi and meshd
+  (nvml) reported 342 MiB free while ComfyUI's `/system_stats` reported 9063 MiB
+  and a fresh `torch.cuda.mem_get_info()` reported 7868 MiB - on Windows a
+  process sees its own pool, not the card. So never budget GPU work from a
+  per-process CUDA reading; the door advertises the device number
+  (`vram_free_mib`, from meshd's `/healthz`) and labels the pool number
+  (`vram_free_engine_pool_mib`). Models:
   `stable_audio_3_small_sfx` 2165 MiB, `stable_audio_3_medium` 8795 MiB,
   `t5gemma_b_b_ul2` (the text encoder both share).
 - Run #1 arms: A `small-sfx lcm/simple/8/cfg1` (max render 16 s), B
@@ -373,7 +380,9 @@ streamable-HTTP, no auth (see the firewall law below).
 
 ```
 POST /mcp      JSON-RPC 2.0: initialize, ping, tools/list, tools/call (a batch works)
-GET  /health   the status page: engine, VRAM, queue, lease, counters, contract, ladder
+GET  /health   the status page: engine, VRAM (device truth from meshd's nvml, plus
+               the engine's pool reading, labelled), queue, lease, counters,
+               contract, ladder
 GET  /files/<name>  a WAV the door produced (audio/wav)
 ```
 
@@ -381,7 +390,7 @@ GET  /files/<name>  a WAV the door produced (audio/wav)
 
 | tool | what it does |
 |---|---|
-| `audio_health` | measured state: engine, VRAM/RAM in MiB, queue, lease, counters, the contract |
+| `audio_health` | measured state: engine, VRAM/RAM in MiB (`vram_free_mib` = the DEVICE's free, the commit budget, from meshd's nvml; `vram_free_engine_pool_mib` = the engine's pool, NOT headroom), queue, lease, counters, the contract |
 | `audio_caps` | the surface as data: contract, ladder, rooms, styles, 50 ops, the engine arms, the nine laws. Read this first |
 | `audio_laws` | what the gates will ask of a row: the accepted sibling's measures, the colour/flatness/cpp/audibility laws, the take list, plus the accepted-corpus law check (`law_gate_problems`) |
 | `audio_ops` | the op table with its MEASURED deltas (from `ops_character.json`), one op or all 50, plus `report_ops` (the ops whose report travels in `audio_edit`'s `op_reports`) |

@@ -90,6 +90,7 @@ SPEC_SET = os.path.join(AUDIO_DIR, "gm_sfx.json")
 CORPUS_JSON = os.path.join(AUDIO_DIR, "accepted_corpus.json")
 OPS_JSON = os.path.join(AUDIO_DIR, "ops_character.json")
 LEASES_PATH = r"C:\forge\etc\mesh_leases.json"
+MESH_HEALTHZ = "http://127.0.0.1:8092/healthz"   # meshd's OPEN health page (nvml)
 CONF_PATH = r"C:\forge\kit\audio_mcp.json"
 LOG_DIR = r"C:\forge\logs"
 IDLE_S = 600.0
@@ -148,10 +149,44 @@ def engine_free():
     return r
 
 
+def device_vram(timeout=3.0):
+    """The device's real VRAM, asked from the node's own lease authority: meshd's
+    OPEN /healthz page, which reads nvml.
+
+    MEASURED LAW 2026-12-12 (this 2080 Ti, Windows 11): every PER-PROCESS CUDA
+    view lies about free VRAM. While nvidia-smi and meshd (nvml) reported
+    342 MiB free, ComfyUI's /system_stats reported 9063 MiB free and a FRESH
+    `torch.cuda.mem_get_info()` reported 7868 MiB - WDDM shows a process its own
+    pool, not the device. So a door that advertises the engine's number invites
+    the portal to commit work the node's lease authority will deny (measured the
+    same minute: mesh_lease 2048 MiB -> denied, "free 347 MiB"). The door's
+    headroom is therefore meshd's number; the engine's pool number is reported
+    beside it, labelled."""
+    try:
+        with urllib.request.urlopen(MESH_HEALTHZ, timeout=timeout) as r:
+            d = json.loads(r.read())
+    except Exception:                                      # noqa: BLE001
+        return {"source": "meshd /healthz UNREACHABLE - no device truth"}
+    v = d.get("verdict") or {}
+    vm = d.get("vram_mib") or {}
+    free = v.get("free_vram_mib")
+    if free is None and vm.get("total") is not None and vm.get("used") is not None:
+        free = vm["total"] - vm["used"]
+    return {"vram_free_mib": free, "vram_used_mib": vm.get("used"),
+            "vram_total_mib": vm.get("total"), "node_state": v.get("state"),
+            "vram_free_min_mib": (v.get("policy") or {}).get("vram_free_min_mib"),
+            "source": "meshd /healthz (nvml, the node's lease authority)"}
+
+
 def engine_status():
     """Measured engine state: VRAM/RAM and the versions from /system_stats, queue
     depth. The engine reports BYTES (measured: vram_total 11810832384 = 11.26 GiB
-    on this 2080 Ti), so the door converts to MiB once, here."""
+    on this 2080 Ti), so the door converts to MiB once, here.
+
+    VRAM naming law (measured 2026-12-12, see `device_vram`): `vram_free_mib` is
+    the DEVICE's free - the headroom a caller may commit. The engine's own pool
+    reading, which excludes other processes and overstates free by ~8 GiB here,
+    is `vram_free_engine_pool_mib` and is never headroom."""
     st = _api("GET", "/system_stats", timeout=8.0)
     q = _api("GET", "/queue", timeout=8.0)
     dev = (st.get("devices") or [{}])[0] if (st or {}).get("devices") else {}
@@ -165,11 +200,18 @@ def engine_status():
             return None
         return round(v / 1048576.0, 1) if v > 1e6 else round(v, 1)
 
+    truth = device_vram()
+    pool_free = gib(dev.get("vram_free"))
     return {"engine_up": bool(sysd.get("comfyui_version") or dev),
             "comfyui_version": sysd.get("comfyui_version"),
             "pytorch_version": sysd.get("pytorch_version"),
             "python_version": (sysd.get("python_version") or "").split(" ")[0],
-            "vram_total_mib": gib(dev.get("vram_total")), "vram_free_mib": gib(dev.get("vram_free")),
+            "vram_total_mib": truth.get("vram_total_mib") or gib(dev.get("vram_total")),
+            "vram_free_mib": truth.get("vram_free_mib"),
+            "vram_free_engine_pool_mib": pool_free,
+            "vram_source": truth.get("source"),
+            "node_state": truth.get("node_state"),
+            "vram_free_min_mib": truth.get("vram_free_min_mib"),
             "ram_free_mib": gib(sysd.get("ram_free")),
             "queue_running": len((q or {}).get("queue_running") or []),
             "queue_pending": len((q or {}).get("queue_pending") or [])}
@@ -213,7 +255,18 @@ def supervisor_loop():
             last_use = time.time()
             continue
         busy = lease_busy()
-        free_mib = (st.get("vram_free_mib") or 0) / 1048576.0
+        # The FREE decision uses the engine's own pool reading on purpose: it asks
+        # "is the engine holding models", which is exactly what POST /free gives
+        # back. Device headroom (device_vram) is what the door ADVERTISES, since
+        # that is what a caller can commit.
+        # BUG FIXED 2026-12-12: engine_status() already converts BYTES -> MiB, and
+        # this line divided by 1048576 AGAIN, so the test `free_mib < 10` was
+        # always true (9063 MiB read as 0.0086). Result: the door called
+        # POST /free on EVERY idle tick, and on every tick a mesh lease was
+        # committed - 201 frees in two days, and a yield loop fighting the lease
+        # it was supposed to respect. A threshold that cannot be false is not a law.
+        free_mib = st.get("vram_free_engine_pool_mib")
+        free_mib = float(free_mib) if free_mib is not None else 0.0
         if busy and free_mib < 10.0:
             engine_free()                                   # the GPU is promised: yield NOW
             last_use = time.time()
@@ -411,7 +464,11 @@ def tool_caps(a):
                             "failed 62 of 96 and 65 failures were laws the accepted "
                             "files do not satisfy",
                 "vram_law": "one engine at a time (RENDER_LOCK); idle %s s -> "
-                            "POST /free; a committed mesh lease is yielded to"
+                            "POST /free; a committed mesh lease is yielded to. "
+                            "Headroom is the DEVICE's free VRAM from meshd's nvml "
+                            "(key vram_free_mib); the engine's pool reading "
+                            "(vram_free_engine_pool_mib) overstates free by ~8 GiB "
+                            "on Windows and is never a commit budget"
                             % _conf().get("idle_s", IDLE_S)},
             "files": {"readme": os.path.join(AUDIO_DIR, "README.md"),
                       "plan": r"C:\forge\kit\AUDIO_FORGE.md",
@@ -793,7 +850,9 @@ def tool_getfile(a):
 
 
 TOOLS = {
-    "audio_health": {"description": "Measured state: engine, VRAM, queue, lease, "
+    "audio_health": {"description": "Measured state: engine, VRAM (DEVICE free from "
+                     "the node's nvml lease authority = the commit budget; the engine "
+                     "pool reading is labelled and is NOT headroom), queue, lease, "
                      "the kit's op/room/style counts, the contract, the ladder, the "
                      "door's counters.", "schema": {}, "fn": tool_health},
     "audio_caps": {"description": ("The kit's surface + the laws as data: contract, "
