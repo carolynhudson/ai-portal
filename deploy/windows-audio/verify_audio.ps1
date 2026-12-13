@@ -164,7 +164,39 @@ if ($Gpu) {
         Check "audio_edit runs the lane on the fresh render" ($ebad.Count -eq 0 -and $e1.after.peak_dbfs -le -0.8 -and (Test-Path $e1.out)) ("LUFS " + $e1.before.lufs + " -> " + $e1.after.lufs + " | peak " + $e1.after.peak_dbfs + " dBFS | new " + (@($e1.compare.new_defects).Count) + " | " + $e1.out)
     } catch { Check "audio_edit runs the lane on the fresh render" $false $_.Exception.Message }
     $h2 = Invoke-RestMethod "http://127.0.0.1:$Port/health" -TimeoutSec 20
-    Check "the door handed the VRAM back after the job" ($h2.health.vram_free_mib -gt 9000) ("vram_free " + $h2.health.vram_free_mib + " MiB | frees " + $h2.health.stats.frees)
+    # VRAM TRUTH LAW (2026-12-12): this gate asks "did the ENGINE hand its pool
+    # back", so it reads vram_free_engine_pool_mib. vram_free_mib is the DEVICE's
+    # free (nvml via meshd): 340-1350 MiB on this box, because the retired
+    # llama-prose lane holds ~10 GiB. Gating the device number here fails a
+    # correct engine - the same WDDM illusion verify_door.py and audio_smoke.ps1
+    # were reading.
+    Check "the engine handed its VRAM pool back after the job" ($h2.health.vram_free_engine_pool_mib -gt 9000) ("engine pool " + $h2.health.vram_free_engine_pool_mib + " MiB | device free " + $h2.health.vram_free_mib + " MiB | node_state " + $h2.health.node_state + " | frees " + $h2.health.stats.frees)
+}
+
+# SYNC LAW (AUDIO_FORGE.md): C:\forge\kit is the live source, the portal repo's
+# deploy\windows-audio is the COPY, and drift must fail a gate on this node -
+# not the next box's install. Compare CONTENT with line endings normalized: git
+# core.autocrlf rewrites the copies to CRLF at checkout, so a byte-hash compare
+# cries drift on identical content (measured: 10 files "drifted", 9 of them pure
+# EOL). The real drift it caught the first day: tools\audio_smoke.ps1 shipped
+# without the VRAM-pool gate fix that went into the same kit commit.
+$repoCopy = 'C:\forge\src\ai-portal\deploy\windows-audio'
+if (Test-Path $repoCopy) {
+    $drift = @()
+    $cmp = 0
+    Get-ChildItem $repoCopy -Recurse -File | ForEach-Object {
+        $rel = $_.FullName.Substring($repoCopy.Length + 1)
+        if ($rel -match '__pycache__|\.pyc$|^\.gitignore$|^README\.md$') { return }
+        $src = Join-Path 'C:\forge\kit' $rel
+        if (-not (Test-Path $src)) { $drift += ($rel + ' (no such file in the node kit)'); return }
+        $cmp += 1
+        $ta = [IO.File]::ReadAllText($src) -replace "`r`n", "`n"
+        $tb = [IO.File]::ReadAllText($_.FullName) -replace "`r`n", "`n"
+        if ($ta -ne $tb) { $drift += $rel }
+    }
+    Check "the deploy kit matches the node kit (sync law)" ($drift.Count -eq 0) ($cmp.ToString() + " files compared content-wise, drift: " + ((@($drift) | Select-Object -First 4) -join ', '))
+} else {
+    Write-Host "SKIP  the deploy-kit sync check (no clone at $repoCopy)" -ForegroundColor Yellow
 }
 
 Write-Host ""

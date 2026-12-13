@@ -146,7 +146,12 @@ if (-not $NoGpu) {
 }
 
 $h = Invoke-RestMethod "http://127.0.0.1:$Port/health" -TimeoutSec 20
-Check "the door handed the VRAM back" ([double]$h.health.vram_free_mib -gt 9000) ("vram_free " + $h.health.vram_free_mib + " MiB | ram_free " + $h.health.ram_free_mib + " MiB | frees " + $h.health.stats.frees + " | renders " + $h.health.stats.renders)
+# VRAM TRUTH LAW (measured 2026-12-12): this gate asks "did the ENGINE hand its
+# pool back", so it reads vram_free_engine_pool_mib. vram_free_mib is the DEVICE's
+# free (nvml via meshd) - 340-1300 MiB on this box, because the retired
+# llama-prose lane holds ~10 GiB. Gating the device number here fails a correct
+# engine, exactly as verify_door.py's version did.
+Check "the engine handed its VRAM pool back" ([double]$h.health.vram_free_engine_pool_mib -gt 9000) ("engine pool " + $h.health.vram_free_engine_pool_mib + " MiB | device free " + $h.health.vram_free_mib + " MiB | node_state " + $h.health.node_state + " | ram_free " + $h.health.ram_free_mib + " MiB | frees " + $h.health.stats.frees + " | renders " + $h.health.stats.renders)
 Write-Host ""
 Write-Host ("smoke: {0} of {1} kinds rendered in {2:N0} s, seed {3}; {4} note(s) of material; exit {5} (FAIL count){6}" -f `
     $rendered, $want.Count, ((Get-Date) - $t0).TotalSeconds, $Seed, $note, $fail, $(if ($Strict) { ", -Strict" } else { "" })) -ForegroundColor Cyan
