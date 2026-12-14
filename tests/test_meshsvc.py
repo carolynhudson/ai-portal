@@ -503,14 +503,17 @@ def test_a_revoked_identity_has_no_scopes_at_the_proxy(mesh_db, monkeypatch):
 # ------------------------------------------------- P6: the price of a door
 
 def _priced_mesh(monkeypatch):
-    """One node, three rows (two running gateways, one stopped), and a
-    counting door_tools: the price lane with no live mesh."""
+    """One node, four rows (two running gateways, a running portal door,
+    one stopped), and a counting door_tools: the price lane with no live
+    mesh."""
     monkeypatch.setattr(meshplace, "bundle", lambda force=False: {"nodes": [
         {"ok": True, "node": "rainbowblock", "url": "http://rb:8092",
          "cards": [], "services": [
              {"id": "audio-mcp", "kind": "gateway", "port": 8097, "status": "enabled",
               "observed": {"drift": False, "port_open": True, "state": "running"}},
              {"id": "forge-mcp", "kind": "gateway", "port": 8096, "status": "enabled",
+              "observed": {"drift": False, "port_open": True, "state": "running"}},
+             {"id": "halo-kb", "kind": "gateway", "port": 8090, "status": "enabled",
               "observed": {"drift": False, "port_open": True, "state": "running"}},
              {"id": "llama-router", "kind": "gateway", "port": 8082, "status": "enabled",
               "observed": {"drift": False, "port_open": False, "state": "stopped"}}]}]})
@@ -521,6 +524,7 @@ def _priced_mesh(monkeypatch):
         return [{"name": "x", "inputSchema": {"type": "object"}}] * 4
 
     monkeypatch.setattr(meshsvc, "door_tools", fake_tools)
+    monkeypatch.setattr(meshsvc, "_portal_port", lambda: 8090)
     monkeypatch.setattr(meshsvc, "_price_cache", {})
     monkeypatch.setattr(meshsvc, "_price_at", 0.0)
     return seen
@@ -529,14 +533,30 @@ def _priced_mesh(monkeypatch):
 def test_door_prices_are_measured_once_and_ttl_cached(mesh_db, monkeypatch):
     seen = _priced_mesh(monkeypatch)
     snap = meshsvc.prices(refresh=True)
-    assert set(snap["doors"]) == {"http://rb:8097", "http://rb:8096"}, \
-        "only RUNNING gateway rows get priced: a stopped door has no schema to pay"
-    assert len(seen) == 2
+    assert set(snap["doors"]) == {"http://rb:8092", "http://rb:8097",
+                                  "http://rb:8096", "http://rb:8090"}, \
+        "meshd doors and RUNNING gateway rows are priced; a stopped door is not"
+    assert "http://rb:8082" not in seen, "a stopped door has no schema to pay"
+    assert len(seen) == 3, "the portal door (:8090) is measured, never dialed"
     payload = json.dumps([{"name": "x", "inputSchema": {"type": "object"}}] * 4)
     d = snap["doors"]["http://rb:8097"]
     assert d["chars"] == len(payload) and d["tokens"] == round(len(payload) / 3.5)
     meshsvc.prices(refresh=True)  # TTL honored: the page does not fan out
-    assert len(seen) == 2, "the snapshot is the law: no door call per request"
+    assert len(seen) == 3, "the snapshot is the law: no door call per request"
+
+
+def test_the_portal_door_is_priced_where_it_lives(mesh_db, monkeypatch):
+    """The portal door speaks /api/mcp and wants a bearer the mesh token
+    does not satisfy - so its price is read from THIS process's tool list,
+    not by dialing ourselves."""
+    seen = _priced_mesh(monkeypatch)
+    snap = meshsvc.prices(refresh=True)
+    me = snap["doors"]["http://rb:8090"]
+    assert me["local"] is True and me["tokens"] > 0
+    assert "http://rb:8090" not in seen, "no self-dial: the list is right here"
+    import json as _json
+    from app.core import kb_mcp
+    assert me["chars"] == len(_json.dumps(kb_mcp.TOOLS))
 
 
 def test_a_dead_door_is_recorded_by_name(mesh_db, monkeypatch):

@@ -439,24 +439,44 @@ def price_door(url: str, timeout: float = 8.0) -> dict:
     return entry
 
 
+def _portal_port() -> int:
+    """This portal's own port: the row that lives on it is measured
+    locally, not dialed (the door wants a bearer we do not hold)."""
+    from . import config
+    try:
+        return int(config.load().port)
+    except Exception:  # noqa: BLE001 -- a door price is not worth a crash
+        return 0
+
+
 def _fill(nodes: list | None = None) -> None:
-    """Measure the doors a session could actually open: RUNNING gateway
-    rows, capped. A dead door is recorded by name, and the pass goes on."""
+    """Measure the doors a session could actually open: each node's meshd
+    door plus its RUNNING gateway rows, capped at PRICE_MAX_DOORS. The
+    portal's own door is measured WHERE IT LIVES -- this process's tool
+    list -- because dialing our own door needs a token we do not hold.
+    A dead door is recorded by name, and the pass goes on."""
     global _price_at
+    from . import kb_mcp  # local: the list lives in the door, no self-dial
+    port = _portal_port()
     targets = []
     for d in (nodes if nodes is not None else meshplace.bundle().get("nodes", [])):
         if not d.get("ok"):
             continue
+        targets.append(_door_url(d, None))  # the node's meshd door
         for r in d.get("services") or []:
             if str(r.get("kind", "")).lower() != "gateway":
                 continue
             if _row_state(r) not in ("running", "enabled", "active"):
                 continue
-            if len(targets) >= PRICE_MAX_DOORS:
-                break
             targets.append(_door_url(d, r))
-    for u in targets:
-        price_door(u)
+    for u in targets[:PRICE_MAX_DOORS]:
+        if port and f":{port}" in u:
+            n = len(json.dumps(kb_mcp.TOOLS))
+            with _price_lock:
+                _price_cache[u] = {"chars": n, "tokens": round(n / 3.5),
+                                   "tools": len(kb_mcp.TOOLS), "local": True}
+        else:
+            price_door(u)
     _price_at = time.time()
 
 
