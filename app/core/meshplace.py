@@ -69,8 +69,17 @@ def mcp_tool(url: str, tool: str, args: dict, tok: str) -> dict:
             "params": {"name": tool, "arguments": args}})
         r.raise_for_status()
         d = _parse(r)
-        txt = ((d or {}).get("result") or {}).get("content", [{}])[0].get("text", "{}")
-        return json.loads(txt)
+        res = (d or {}).get("result") or {}
+        txt = (res.get("content") or [{}])[0].get("text", "{}")
+        try:
+            return json.loads(txt)
+        except json.JSONDecodeError:
+            # A door may answer in prose, not JSON: a gateway's argument
+            # complaint ("ValueError: audio_generate needs a prompt") comes
+            # back as text with isError. The lane keeps the WORDS - losing
+            # them turns a fixable call into "JSONDecodeError".
+            return {"ok": False, "text": str(txt)[:2000],
+                    "isError": bool(res.get("isError"))}
 
 
 def _parse(r: httpx.Response) -> dict:

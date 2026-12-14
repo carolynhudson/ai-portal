@@ -145,19 +145,22 @@ TOOLS = [
     },
     {
         "name": "mesh_call",
-        "description": "Run one tool on ANOTHER mesh door through this single "
-                       "connection - the tree, not the deluge: edge models pay "
-                       "~1.5k tokens for this door, not every door's schemas. "
-                       "mesh_services(brief=true) lists the doors (roots); omit "
-                       "args to receive the target tool's inputSchema as the "
-                       "result, then call again with real args. Results are "
-                       "capped (max_chars, default 6000) to protect small "
-                       "context windows. Node-mutating tools (mesh_lease, "
-                       "mesh_service, mesh_router_offload, lease_release) "
-                       "require write scope; the portal's scopes always apply.",
+        "description": "Run ONE tool on ANOTHER mesh door through this single "
+                       "connection - the tree, not the deluge: a small model pays "
+                       "for this door, not for every door's schemas. door is a node "
+                       "(its meshd door), an announced service "
+                       "(rainbowblock/audio-mcp) or node:<port>; "
+                       "mesh_services(brief=true) lists them. Omit args to receive "
+                       "the target's inputSchema as the result, then call with real "
+                       "args; a door's refusal comes back with its words AND the "
+                       "schema. Results are capped (max_chars, default 6000). "
+                       "Node-mutating tools (mesh_lease, mesh_service, "
+                       "mesh_router_offload, lease_release) need write scope.",
         "inputSchema": {"type": "object", "properties": {
             "door": {"type": "string",
-                     "description": "target node name, e.g. rainbowblock"},
+                     "description": "target: node name (its meshd door, e.g. "
+                                    "rainbowblock), node/<row-id> for an announced "
+                                    "service (rainbowblock/audio-mcp) or node:<port>"},
             "tool": {"type": "string",
                      "description": "the target door's tool name"},
             "args": {"type": "object",

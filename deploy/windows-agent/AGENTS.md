@@ -59,7 +59,9 @@ remembers what it learned. Start from that memory, and add to it:
    to filter) answers what the mesh runs RIGHT NOW: nodes, service
    cards, and the registry rows each node announces (id, port, state).
    `mesh_fetch` returns only hub records the owner has allowlisted.
-   Need a tool on ANOTHER door? `mesh_call(door, tool)` - omit args to
+   Need a tool on ANOTHER door? `mesh_call(door, tool)` - the door is a
+   node (`rainbowblock`, its meshd door), an announced service
+   (`rainbowblock/audio-mcp`) or `rainbowblock:<port>`; omit args to
    receive its schema first. Your context is the scarce resource:
    schemas are a tree, not a deluge. Never hard-code a service URL
    into harness settings to chase a mesh

@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import json
 import time
+from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 
@@ -237,47 +238,113 @@ def door_tools(url: str) -> list[dict]:
         return (d or {}).get("result", {}).get("tools", [])
 
 
+def _row_state(row: dict) -> str:
+    """The row-state law (same as services(brief)'s rows): meshd sends
+    observed as {state, port_open, drift}; a row may carry the plain
+    string; the row's own status is the last word when nothing was
+    observed."""
+    o = row.get("observed")
+    return str((o.get("state") if isinstance(o, dict) else o)
+               or row.get("status") or "").lower()
+
+
+def _row_list(rows: list[dict]) -> list[str]:
+    return [f"{r.get('id')}:{r.get('port')} · {_row_state(r) or '?'}" for r in rows]
+
+
+def _door_target(spec: str, nodes: list[dict]) -> dict:
+    """Resolve a door spec to a call target. The forms:
+
+        node            the node's meshd door (its announced URL)
+        node/<row-id>   an announced registry row, e.g. rainbowblock/audio-mcp
+        node:<port>     an announced port on the node's own host
+
+    The HOST always comes from the mesh's own announcement: a spec may
+    name a row the node announced, it can never smuggle in a host - the
+    proxy's reach is exactly what the mesh advertises (URL law: an
+    explicit port, and that port must be announced). A row not observed
+    running degrades with the start-lane named, never a silent timeout."""
+    spec = (spec or "").strip().lower()
+    head, _, tail = spec.partition("/")
+    name, _, port_spec = head.partition(":")
+    node = None
+    if name:
+        node = next((d for d in nodes if str(d.get("node", "")).lower() == name), None) \
+            or next((d for d in nodes if str(d.get("node", "")).lower().startswith(name)), None)
+    if node is None:
+        roots = ", ".join(str(d.get("node")) for d in nodes if d.get("node"))
+        return {"ok": False,
+                "error": f"no mesh door {spec!r}; the roots are: {roots or '(no doors up)'}",
+                "hint": "mesh_services(brief=true) lists doors, kinds and rows"}
+    if not node.get("ok"):
+        return {"ok": False, "door": str(node.get("node")),
+                "error": f"door degraded: {node.get('error', 'unknown reason')}"}
+    node_name = str(node.get("node") or name).lower()
+    url, rows = str(node["url"]), node.get("services") or []
+    label, row = f"{node_name} (meshd door)", None
+    if tail:
+        row = next((r for r in rows
+                    if str(r.get("id", "")).lower() == tail.strip("/")), None)
+        if row is None:
+            return {"ok": False, "door": f"{node_name}/{tail}",
+                    "error": f"no announced row {tail!r} on {node_name}",
+                    "rows": _row_list(rows),
+                    "hint": f"mesh_call(door={node_name!r}, ...) is the node's meshd "
+                            f"door; a row is door='{node_name}/<id>'"}
+    elif port_spec.strip().isdigit():
+        port = int(port_spec)
+        row = next((r for r in rows if r.get("port") == port), None)
+        if row is None:
+            return {"ok": False, "door": f"{node_name}:{port}",
+                    "error": f"port {port} is not announced on {node_name}",
+                    "rows": _row_list(rows),
+                    "hint": f"the proxy reaches announced ports only: {node_name}/<id>"}
+    if row is not None:
+        parts = urlsplit(url)
+        # base URL only (scheme://host:port): mcp_tool posts /mcp itself
+        url = urlunsplit((parts.scheme, f"{parts.hostname}:{row.get('port')}",
+                          "", "", ""))
+        label = f"{node_name}/{str(row.get('id')).lower()}:{row.get('port')}"
+        state = _row_state(row)
+        if state and state not in ("running", "enabled", "active"):
+            return {"ok": False, "door": label, "state": state,
+                    "error": f"the row is {state!r} on {node_name}",
+                    "hint": f"start it with write scope: mesh_call(door={node_name!r}, "
+                            f"tool='mesh_service', args={{'action': 'start', "
+                            f"'id': {str(row.get('id'))!r}}})"}
+    return {"ok": True, "url": url, "door": label}
+
+
 def call(door: str, tool: str, args: dict | None = None,
          max_chars: int = 6000, actor: str = "portal") -> dict:
-    """mesh_call: run ONE tool on ANOTHER meshd/MCP door through this
-    connection. Args omitted (or missing a required field) returns the
-    target tool's inputSchema as the result - schemas enter context only
-    for the session that uses them."""
-    door = (door or "").strip().lower()
+    """mesh_call: run ONE tool on ANOTHER mesh door through this
+    connection (door = node, node/<row-id> or node:<port>). Args omitted
+    (or missing a required field) returns the target tool's inputSchema
+    as the result - schemas enter context only for the session that
+    uses them."""
     tool = (tool or "").strip().lower()
     args = args if isinstance(args, dict) else {}
     cap = max(200, min(int(max_chars or 6000), MAX_RESULT))
-    known = [n for n in (d.get("node") for d in meshplace.bundle().get("nodes", []))
-             if n]
-    node = next((d for d in meshplace.bundle().get("nodes", [])
-                 if str(d.get("node", "")).lower() == door), None) \
-        or next((d for d in meshplace.bundle().get("nodes", [])
-                 if str(d.get("node", "")).lower().startswith(door)), None)
-    if node is None:
-        return {"ok": False,
-                "error": (f"no mesh door {door!r}; the roots are: "
-                          + (", ".join(known) if known else "(no doors up)")),
-                "hint": "mesh_services(brief=true) lists doors, kinds and rows"}
-    if not node.get("ok"):
-        return {"ok": False, "door": door,
-                "error": f"door degraded: {node.get('error', 'unknown reason')}"}
-    url = node["url"]
+    tgt = _door_target(door, meshplace.bundle().get("nodes", []))
+    if not tgt.get("ok"):
+        return tgt | ({"tool": tool} if tool else {})
+    url, label = tgt["url"], tgt["door"]
     scopes = _agent_scopes(actor)
     if tool in CONTROL_CALLS and "write" not in scopes:
-        db.event(actor, "mesh.call.denied", f"door={door} tool={tool} scope")
-        return {"ok": False, "door": door, "tool": tool,
+        db.event(actor, "mesh.call.denied", f"door={label} tool={tool} scope")
+        return {"ok": False, "door": label, "tool": tool,
                 "error": ("node-mutating tools (lease, service control, offload) "
                           "need a write-scoped identity; ask the portal owner "
                           "for a re-issue with write, read scopes enumerate only")}
     try:
         tools = door_tools(url)
     except Exception as e:  # noqa: BLE001 -- the lane names its own truth
-        return {"ok": False, "door": door,
+        return {"ok": False, "door": label,
                 "error": f"door tools/list failed: {type(e).__name__}"}
     target = next((t for t in tools if str(t.get("name", "")).lower() == tool), None)
     if target is None:
-        return {"ok": False, "door": door, "tool": tool,
-                "error": f"no tool {tool!r} on door {door}",
+        return {"ok": False, "door": label, "tool": tool,
+                "error": f"no tool {tool!r} on door {label}",
                 "tools_on_this_door": [t.get("name") for t in tools],
                 "hint": "mesh_services shows the doors; this lists one door's tools"}
     schema = target.get("inputSchema") or {}
@@ -285,22 +352,34 @@ def call(door: str, tool: str, args: dict | None = None,
     if not args and required:
         # schema-on-result: the tree's lazy branch, priced in context only
         # for the caller that asked
-        return {"ok": False, "state": "schema", "door": door, "tool": tool,
+        return {"ok": False, "state": "schema", "door": label, "tool": tool,
                 "description": target.get("description", ""),
                 "inputSchema": schema,
-                "hint": f"call mesh_call(door={door!r}, tool={tool!r}, args={{...}}) "
+                "hint": f"call mesh_call(door={label!r}, tool={tool!r}, args={{...}}) "
                         f"with the required fields: {', '.join(required)}"}
     tok, _ = meshstatus._token()
     try:
         out = meshplace.mcp_tool(url, tool, args, tok)
     except Exception as e:  # noqa: BLE001
-        db.event(actor, "mesh.call.fail", f"door={door} tool={tool}")
-        return {"ok": False, "door": door, "tool": tool,
+        db.event(actor, "mesh.call.fail", f"door={label} tool={tool}")
+        return {"ok": False, "door": label, "tool": tool,
                 "error": f"door call failed: {type(e).__name__}"}
+    if isinstance(out, dict) and (out.get("isError")
+                                  or (out.get("ok") is False and "text" in out)):
+        # The door rejected the call (bad args, busy engine): hand back its
+        # WORDS together with the schema, so a small model fixes the call in
+        # one round trip instead of guessing at an error string.
+        db.event(actor, "mesh.call.rejected", f"door={label} tool={tool}")
+        return {"ok": False, "door": label, "tool": tool, "state": "rejected",
+                "door_says": str(out.get("text", ""))[:600],
+                "inputSchema": schema, "required": required,
+                "hint": f"the door refused these arguments; re-call "
+                        f"mesh_call(door={label!r}, tool={tool!r}, args={{...}}) "
+                        f"satisfying the schema above"}
     body = json.dumps(out, default=str, ensure_ascii=False)
     truncated = len(body) > cap
-    db.event(actor, "mesh.call", f"door={door} tool={tool} bytes={len(body)}")
-    return {"ok": True, "door": door, "tool": tool,
+    db.event(actor, "mesh.call", f"door={label} tool={tool} bytes={len(body)}")
+    return {"ok": True, "door": label, "tool": tool,
             "result": (body[:cap] + "…[truncated: re-call with a narrower "
                        "request]" if truncated else out),
             "truncated": truncated,

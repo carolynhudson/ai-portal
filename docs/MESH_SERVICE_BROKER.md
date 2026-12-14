@@ -142,6 +142,17 @@ already implies, made explicit:
    `mesh_call(door, tool)` reaches through — args omitted returns the
    target's schema as a result, and results are capped (`max_chars`,
    default 6000, ceiling 20k) with truncation stated, never silent.
+   A door is `node` (its meshd door), `node/<row-id>` for a service the
+   node announced (`rainbowblock/audio-mcp` → its row port) or
+   `node:<port>` — and the HOST always comes from the mesh's own
+   announcement, so the proxy's reach is exactly what the mesh
+   advertises: a spec names a row, it can never smuggle in a host, and
+   an unannounced port is refused by name. A row observed as not-running
+   degrades with the start lane named (`mesh_service`, write scope). When
+   a door answers a bad call in prose (`ValueError: ... needs a prompt`,
+   `isError`), the shared lane keeps the WORDS and the proxy returns them
+   with the tool's schema in one answer — the fix arrives with the
+   complaint, not as a `JSONDecodeError`.
    Scopes ride through: `mesh_call` is a write-scope tool (reads
    enumerate, writes act), node-mutating tools (`mesh_lease`,
    `mesh_service`, `mesh_router_offload`, `lease_release`) demand write

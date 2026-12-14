@@ -314,7 +314,15 @@ def _proxy_mesh(monkeypatch):
     """One fake door, one fake token: the proxy's plumbing with no live mesh."""
     monkeypatch.setattr(meshplace, "bundle", lambda force=False: {"nodes": [
         {"ok": True, "node": "rainbowblock", "url": "http://rb:8092",
-         "cards": [], "services": []}]})
+         "cards": [], "services": [
+             {"id": "audio-mcp", "kind": "gateway", "port": 8097,
+              "status": "enabled",
+              "observed": {"drift": False, "port_open": True, "state": "running"}},
+             {"id": "llama-router", "kind": "llm-router", "port": 8082,
+              "status": "enabled",
+              "observed": {"drift": False, "port_open": False, "state": "stopped"}},
+             {"id": "llama-prose", "kind": "gateway", "port": 8081,
+              "status": "retired", "observed": "retired"}]}]})
     monkeypatch.setattr(meshstatus, "_token", lambda: ("TOK", "hub"))
     calls: list = []
 
@@ -392,3 +400,88 @@ def test_mesh_call_is_a_write_scope_door_tool(mesh_db):
     req2 = SimpleNamespace(headers={"authorization": f"Bearer {tok2}"}, cookies={})
     _, allowed2 = kb_http._identity(req2)
     assert "mesh_call" in allowed2
+
+
+def test_mesh_call_row_target_reaches_the_announced_row(mesh_db, monkeypatch):
+    """The tree's branch: an announced row is a door, and the HOST comes
+    from the mesh's announcement (a spec names a row, never a host)."""
+    calls = _proxy_mesh(monkeypatch)
+    out = meshsvc.call("rainbowblock/audio-mcp", "audio_render",
+                       args={"prompt": "ping"}, actor="portal")
+    assert out["ok"] and out["door"] == "rainbowblock/audio-mcp:8097"
+    assert calls[-1][0] == "http://rb:8097", "row port on the announced host"
+    by_port = meshsvc.call("rainbowblock:8097", "audio_render",
+                           args={"prompt": "ping"}, actor="portal")
+    assert by_port["ok"] and calls[-1][0] == "http://rb:8097"
+    unknown = meshsvc.call("rainbowblock/nope", "audio_render", args={}, actor="portal")
+    assert not unknown["ok"] and "audio-mcp" in " ".join(unknown["rows"]), \
+        "the answer shows the rows this node announces"
+    unannounced = meshsvc.call("rainbowblock:9999", "audio_render", args={}, actor="portal")
+    assert not unannounced["ok"] and "9999" in unannounced["error"]
+    smuggle = meshsvc.call("http://evil.example:9/x", "audio_render", args={}, actor="portal")
+    assert not smuggle["ok"] and "roots" in smuggle["error"], "no host smuggling through a spec"
+
+
+def test_mesh_call_row_not_running_names_the_start_lane(mesh_db, monkeypatch):
+    _proxy_mesh(monkeypatch)
+    out = meshsvc.call("rainbowblock/llama-router", "mesh_status", args={}, actor="portal")
+    assert not out["ok"] and out["state"] == "stopped"
+    assert "mesh_service" in out["hint"] and "start" in out["hint"], \
+        "a stopped row answers with the start lane, not a timeout"
+    retired = meshsvc.call("rainbowblock/llama-prose", "x", args={}, actor="portal")
+    assert not retired["ok"] and retired["state"] == "retired"
+
+
+def test_mcp_tool_keeps_a_prose_refusal_as_data(monkeypatch):
+    """A gateway that answers a bad call in prose ("ValueError: needs a
+    prompt", isError) must not cost the caller a JSONDecodeError."""
+    import json as _json
+
+    class Resp:
+        def __init__(self, payload):
+            self.headers = {"content-type": "application/json"}
+            self.text = _json.dumps(payload)
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return _json.loads(self.text)
+
+    class Client:
+        def __init__(self, **kw):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def post(self, path, headers=None, json=None):
+            if (json or {}).get("method") == "tools/call":
+                return Resp({"jsonrpc": "2.0", "id": 2, "result": {
+                    "content": [{"type": "text",
+                                 "text": "ValueError: audio_generate needs a prompt, or layers"}],
+                    "isError": True}})
+            return Resp({"jsonrpc": "2.0", "id": 1, "result": {}})
+
+    from types import SimpleNamespace
+    monkeypatch.setattr(meshplace, "httpx", SimpleNamespace(Client=Client))
+    out = meshplace.mcp_tool("http://x:1", "audio_generate", {}, "TOK")
+    assert out["ok"] is False and out["isError"]
+    assert "needs a prompt" in out["text"], "the door's words survive the lane"
+
+
+def test_mesh_call_pairs_a_door_refusal_with_its_schema(mesh_db, monkeypatch):
+    _proxy_mesh(monkeypatch)
+    monkeypatch.setattr(meshplace, "mcp_tool",
+                        lambda url, tool, args, tok: {"ok": False, "isError": True,
+                                                      "text": "ValueError: needs a prompt"})
+    out = meshsvc.call("rainbowblock/audio-mcp", "audio_render",
+                       args={"wrong": 1}, actor="portal")
+    assert not out["ok"] and out["state"] == "rejected"
+    assert "needs a prompt" in out["door_says"], "the door's own words, verbatim"
+    assert out["inputSchema"]["required"] == ["prompt"], "and the fix, in the same answer"
+    assert out["door"] == "rainbowblock/audio-mcp:8097"
+    assert any(k == "mesh.call.rejected" for k, _ in events_of(mesh_db))

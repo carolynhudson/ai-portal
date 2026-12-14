@@ -201,3 +201,18 @@ def test_reindex_backfills_after_the_sidecar_returns(embedder, mem_db, monkeypat
     assert payload["embedded"] == 1, payload
     assert memory.missing_embedding() == []
     assert len(memory.embedded_rows()) == 1
+
+
+def test_the_door_keeps_its_passive_load_budget():
+    """Edge-model law (owner 2026-12-13): this door is the ONE connection
+    a harness wires, and its tools/list rides EVERY model request - local
+    llama.cpp has no prompt cache to amortize it. The whole list stays
+    under ~2k tokens; a tool that needs more prose belongs on its own
+    door, reached through mesh_call. Measured: audio-mcp ~2,200 tokens,
+    forge-mcp ~1,310 - one deluge of those is the whole budget."""
+    import json
+    payload = json.dumps(kb_mcp.TOOLS)
+    assert len(payload) < 7000, (
+        f"door passive load is {len(payload)} chars (~{len(payload) // 3.5} tokens): "
+        "trim the descriptions, filter with brief=true, or split a door and "
+        "reach it through mesh_call - small context is the scarce resource")
