@@ -133,11 +133,18 @@ TOOLS = [
                        "is the mesh's answer to 'what can I use' — a harness needs "
                        "only this door and one token; service changes on the mesh "
                        "never edit harness config. For small contexts: brief=true "
-                       "returns counts + rows without card bodies; node/kind filter.",
+                       "returns counts + rows without card bodies; node/kind filter; "
+                       "price=true adds each door's measured token cost (its "
+                       "tools/list, paid on every request) so a small model picks "
+                       "cheap lanes.",
         "inputSchema": {"type": "object", "properties": {
             "brief": {"type": "boolean",
                       "description": "compact view: card counts per kind + registry "
                                      "rows (id, kind, port, state); no card bodies"},
+            "price": {"type": "boolean",
+                      "description": "add measured passive load per door: tokens a "
+                                     "model pays for that door's tool schemas on "
+                                     "EVERY request (cached; gateway rows only)"},
             "node": {"type": "string", "description": "filter to one node (substring)"},
             "kind": {"type": "string",
                      "description": "filter cards/rows by kind, e.g. gateway, compute"}},
@@ -318,7 +325,8 @@ def call_tool(name: str, args: dict, actor: str = "portal") -> dict:
         if name == "mesh_services":
             return _result(meshsvc.services(
                 actor=actor, brief=bool(args.get("brief")),
-                node=str(args.get("node") or ""), kind=str(args.get("kind") or "")))
+                node=str(args.get("node") or ""), kind=str(args.get("kind") or ""),
+                price=bool(args.get("price"))))
         if name == "mesh_call":
             a = args.get("args")
             return _result(meshsvc.call(

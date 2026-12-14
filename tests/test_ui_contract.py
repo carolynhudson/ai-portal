@@ -2554,3 +2554,17 @@ def test_place_shows_what_nodes_announce_not_what_the_portal_pins():
     assert "{{ s.id }}:{{ s.port }}" in tpl and "s.observed.state" in tpl, \
         "the chips must carry the port and the observed state"
     assert "n.services" in tpl, "the row must ride the harvested rows, not a page-local list"
+
+
+def test_place_prices_the_doors_it_announces():
+    """P6, the edge-model budget made visible: each announced chip carries
+    that door's measured tools/list price (~N tok) - the schema cost every
+    model request pays. The price comes from the cached snapshot
+    (meshsvc.price_map), never from an inline door call in the view."""
+    tpl = (ROOT / "web" / "templates" / "place.html").read_text()
+    assert "dpr[s.id|lower] }} tok" in tpl, \
+        "the chip must show the door's token price"
+    assert "prices.doors" in tpl, "the price rides the snapshot, keyed by node"
+    src = (ROOT / "app" / "main.py").read_text()
+    assert "meshsvc.price_map(" in src and "meshsvc.prices(refresh=True, background=True" in src, \
+        "the view reads the snapshot and fills it off-request: no view waits on the mesh"

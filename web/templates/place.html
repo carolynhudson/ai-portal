@@ -102,10 +102,14 @@ table.pl th{font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color
     {# the node's OWN announcement (services.json via mesh_status): every
        service it runs, with port and meshd's observed state. The portal
        never lists services - nodes do; this row is that law on the page.
-       halo-kb (the knowledge door) appears here like any other service. #}
+       halo-kb (the knowledge door) appears here like any other service.
+       The price (P6) is that door's measured tools/list in tokens: what a
+       model pays for its schemas on EVERY request. Cached, never inline. #}
+    {% set dp = (prices.doors.get(n.node|lower)) or {} %}
+    {% set dpr = dp.get('rows') or {} %}
     <div class="pl-sum" style="margin-bottom:6px">announced:
-      {% for s in n.services %}<span class="pl-tag" title="{{ s.display or '' }} · {{ s.kind }} · {{ s.status or 'row' }}">
-        {{ s.id }}:{{ s.port }}{% if (s.observed or {}).get('state') %} · {{ s.observed.state }}{% endif %}</span>{% endfor %}
+      {% for s in n.services %}<span class="pl-tag" title="{{ s.display or '' }} · {{ s.kind }} · {{ s.status or 'row' }}{% if dpr.get(s.id|lower) %} · ~{{ dpr[s.id|lower] }} tokens of schema, every request{% endif %}">
+        {{ s.id }}:{{ s.port }}{% if (s.observed or {}).get('state') %} · {{ s.observed.state }}{% endif %}{% if dpr.get(s.id|lower) %} · ~{{ dpr[s.id|lower] }} tok{% endif %}</span>{% endfor %}
     </div>
     {% endif %}
     <div class="pl-scroll">

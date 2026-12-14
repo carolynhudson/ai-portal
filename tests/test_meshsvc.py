@@ -498,3 +498,69 @@ def test_a_revoked_identity_has_no_scopes_at_the_proxy(mesh_db, monkeypatch):
     assert meshsvc._agent_scopes("agent:proxy-revoke") == []
     out = meshsvc.call("rainbowblock", "mesh_lease", args={}, actor="agent:proxy-revoke")
     assert not out["ok"] and "write" in out["error"]
+
+
+# ------------------------------------------------- P6: the price of a door
+
+def _priced_mesh(monkeypatch):
+    """One node, three rows (two running gateways, one stopped), and a
+    counting door_tools: the price lane with no live mesh."""
+    monkeypatch.setattr(meshplace, "bundle", lambda force=False: {"nodes": [
+        {"ok": True, "node": "rainbowblock", "url": "http://rb:8092",
+         "cards": [], "services": [
+             {"id": "audio-mcp", "kind": "gateway", "port": 8097, "status": "enabled",
+              "observed": {"drift": False, "port_open": True, "state": "running"}},
+             {"id": "forge-mcp", "kind": "gateway", "port": 8096, "status": "enabled",
+              "observed": {"drift": False, "port_open": True, "state": "running"}},
+             {"id": "llama-router", "kind": "gateway", "port": 8082, "status": "enabled",
+              "observed": {"drift": False, "port_open": False, "state": "stopped"}}]}]})
+    seen: list = []
+
+    def fake_tools(url, timeout=12.0):
+        seen.append(url)
+        return [{"name": "x", "inputSchema": {"type": "object"}}] * 4
+
+    monkeypatch.setattr(meshsvc, "door_tools", fake_tools)
+    monkeypatch.setattr(meshsvc, "_price_cache", {})
+    monkeypatch.setattr(meshsvc, "_price_at", 0.0)
+    return seen
+
+
+def test_door_prices_are_measured_once_and_ttl_cached(mesh_db, monkeypatch):
+    seen = _priced_mesh(monkeypatch)
+    snap = meshsvc.prices(refresh=True)
+    assert set(snap["doors"]) == {"http://rb:8097", "http://rb:8096"}, \
+        "only RUNNING gateway rows get priced: a stopped door has no schema to pay"
+    assert len(seen) == 2
+    payload = json.dumps([{"name": "x", "inputSchema": {"type": "object"}}] * 4)
+    d = snap["doors"]["http://rb:8097"]
+    assert d["chars"] == len(payload) and d["tokens"] == round(len(payload) / 3.5)
+    meshsvc.prices(refresh=True)  # TTL honored: the page does not fan out
+    assert len(seen) == 2, "the snapshot is the law: no door call per request"
+
+
+def test_a_dead_door_is_recorded_by_name(mesh_db, monkeypatch):
+    _priced_mesh(monkeypatch)
+
+    def boom(url, timeout=12.0):
+        raise RuntimeError("nope")
+
+    monkeypatch.setattr(meshsvc, "door_tools", boom)
+    assert meshsvc.price_door("http://rb:8097") == {"error": "RuntimeError"}
+
+
+def test_services_price_true_prices_rows_and_brief_stays_brief(mesh_db, monkeypatch):
+    _priced_mesh(monkeypatch)
+    meshsvc.prices(refresh=True)
+    priced = meshsvc.services(actor="portal", brief=True, price=True)
+    plain = meshsvc.services(actor="portal", brief=True)
+    d0 = priced["doors"][0]
+    assert "passive" not in plain["doors"][0], "brief stays brief: price is opt-in"
+    assert d0["passive"]["rows"]["audio-mcp"] > 0
+    assert d0["passive"]["rows"]["llama-router"] is None, \
+        "a stopped row is known-not-priced: that is the truth, not a zero"
+    assert len(json.dumps(priced)) - len(json.dumps(plain)) < 400, \
+        "the price rides in ~one line: the tree stays cheap"
+    m = meshsvc.price_map()
+    assert m["doors"]["rainbowblock"]["rows"]["audio-mcp"] > 0, \
+        "the site's view of the snapshot: node -> rows -> tokens, no URLs"

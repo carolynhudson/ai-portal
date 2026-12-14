@@ -33,6 +33,7 @@ not mandatory.
 from __future__ import annotations
 
 import json
+import threading
 import time
 from urllib.parse import urlsplit, urlunsplit
 
@@ -58,7 +59,7 @@ def fetchable() -> list[str]:
 
 
 def services(actor: str = "portal", brief: bool = False,
-             node: str = "", kind: str = "") -> dict:
+             node: str = "", kind: str = "", price: bool = False) -> dict:
     """What an authenticated device can see: hub nodes, meshd service
     cards, hub-visible records (names, never values), and what
     mesh_fetch would serve. Every lane degrades with its own reason,
@@ -71,6 +72,7 @@ def services(actor: str = "portal", brief: bool = False,
     filter with node/kind; the full view stays available for the owner's
     pages and big-model sessions."""
     brief = bool(brief)
+    snap = prices() if price else None
     node_f = (node or "").strip().lower()
     kind_f = (kind or "").strip().lower()
     out: dict = {"at": time.time(), "caller": actor}
@@ -116,7 +118,8 @@ def services(actor: str = "portal", brief: bool = False,
                           # the last word when nothing was observed
                           "state": (lambda o: o.get("state") if isinstance(o, dict) else o)(
                               r.get("observed")) or r.get("status")}
-                         for r in rows]})
+                         for r in rows]
+                          } | _passive(d, rows, snap))
         else:
             doors.append(base | {
                 "cards": [{"id": c.get("id") or c.get("service"),
@@ -134,7 +137,7 @@ def services(actor: str = "portal", brief: bool = False,
                 # (the audio forge door has no cards until meshd grows
                 # the lane - NODE_CONTRACT, P3), and they carry the
                 # port: the enumeration answer to one remote_forge_url.
-                "services": rows})
+                "services": rows} | _passive(d, rows, snap))
     out["doors"] = doors
     try:
         listing = meshhub.listing()
@@ -215,13 +218,13 @@ def _agent_scopes(actor: str) -> list[str]:
     return []
 
 
-def door_tools(url: str) -> list[dict]:
+def door_tools(url: str, timeout: float = 12.0) -> list[dict]:
     """The door's tool list (the same MCP flow as meshplace.mcp_tool,
     for tools/list): discovery for the proxy's schema-on-result."""
     tok, _ = meshstatus._token()
     h = {"Authorization": f"Bearer {tok}", "Content-Type": "application/json",
          "Accept": "application/json, text/event-stream"}
-    with httpx.Client(base_url=url, timeout=12.0) as c:
+    with httpx.Client(base_url=url, timeout=timeout) as c:
         r = c.post("/mcp", headers=h, json={
             "jsonrpc": "2.0", "id": 1, "method": "initialize",
             "params": {"protocolVersion": "2025-03-26", "capabilities": {},
@@ -387,6 +390,132 @@ def call(door: str, tool: str, args: dict | None = None,
             "truncated": truncated,
             "note": "the proxy preserves door and portal scopes; results are "
                     f"capped at {cap} chars so a small model's window stays safe"}
+
+
+# ---------------------------------------------------------------- P6: the price of a door
+
+# The edge-model law made VISIBLE (owner 2026-12-13). A door's tools/list
+# rides EVERY model request -- local llama.cpp has no prompt cache -- so a
+# door's SIZE is a cost every agent pays forever: halo-kb ~1.5k tokens,
+# audio-mcp ~2.2k, forge-mcp ~1.3k, meshd ~0.7-1k. Measuring it and
+# putting the price ON THE ROW lets a small model choose its lane by
+# price, and lets the owner see why the portal door's own list is pinned
+# under 7,000 chars. The cache is part of the law: the page and the brief
+# listing read a snapshot, they never fan out per request.
+
+PRICE_TTL = 9000        # schemas change when a service deploys, not per minute
+PRICE_MAX_DOORS = 10    # a bounded pass: the site never blocks on the mesh
+_price_cache: dict[str, dict] = {}
+_price_at = 0.0
+_price_filling = False
+_price_lock = threading.Lock()
+
+
+def _door_url(node: dict, row: dict | None) -> str:
+    """scheme://host:port for a door: the node's announced URL, or a row's
+    port on that SAME announced host (the host law, shared with the
+    proxy -- the mesh's announcement is the only source of hosts)."""
+    if row is None:
+        return str(node.get("url") or "")
+    parts = urlsplit(str(node.get("url") or ""))
+    return urlunsplit((parts.scheme, f"{parts.hostname}:{row.get('port')}", "", "", ""))
+
+
+def price_door(url: str, timeout: float = 8.0) -> dict:
+    """Measure ONE door's passive load: the chars of its tools/list and
+    the token estimate (JSON schemas run ~chars/3.5). A dead door is
+    recorded by NAME -- it is a fact about the mesh, not an exception."""
+    try:
+        tools = door_tools(url, timeout=timeout)
+        n = len(json.dumps(tools))
+        entry = {"chars": n, "tokens": round(n / 3.5), "tools": len(tools)}
+    except Exception as e:  # noqa: BLE001 -- the lane names its own truth
+        entry = {"error": type(e).__name__}
+    with _price_lock:
+        _price_cache[url] = entry
+    return entry
+
+
+def _fill(nodes: list | None = None) -> None:
+    """Measure the doors a session could actually open: RUNNING gateway
+    rows, capped. A dead door is recorded by name, and the pass goes on."""
+    global _price_at
+    targets = []
+    for d in (nodes if nodes is not None else meshplace.bundle().get("nodes", [])):
+        if not d.get("ok"):
+            continue
+        for r in d.get("services") or []:
+            if str(r.get("kind", "")).lower() != "gateway":
+                continue
+            if _row_state(r) not in ("running", "enabled", "active"):
+                continue
+            if len(targets) >= PRICE_MAX_DOORS:
+                break
+            targets.append(_door_url(d, r))
+    for u in targets:
+        price_door(u)
+    _price_at = time.time()
+
+
+def prices(refresh: bool = False, nodes: list | None = None,
+           background: bool = False) -> dict:
+    """The snapshot: what each gateway door costs a model, in tokens. A
+    refresh honours PRICE_TTL and measures at most PRICE_MAX_DOORS doors,
+    so /place and mesh_services(price=true) read a snapshot instead of
+    opening a session per row per request. background=True is the site's
+    shape: the page renders the snapshot it already has and asks for a
+    fill off-request, so no view ever waits on the mesh."""
+    global _price_filling
+    if refresh and (time.time() - _price_at) > PRICE_TTL:
+        if not background:
+            _fill(nodes)
+        elif not _price_filling:
+            _price_filling = True
+
+            def _run():
+                global _price_filling
+                try:
+                    _fill(nodes)
+                finally:
+                    _price_filling = False
+            threading.Thread(target=_run, name="door-prices", daemon=True).start()
+    with _price_lock:
+        return {"at": _price_at, "doors": dict(_price_cache)}
+
+
+def price_map(nodes: list | None = None) -> dict:
+    """The snapshot keyed the way the site keys rows -- 'rainbowblock' ->
+    {meshd: tokens, rows: {audio-mcp: tokens}} -- so a template never
+    learns URLs it could be tempted to dial."""
+    snap = prices()
+    out = {}
+    for d in (nodes if nodes is not None else meshplace.bundle().get("nodes", [])):
+        if not d.get("ok"):
+            continue
+        name = str(d.get("node") or "").lower()
+        rows = {}
+        for r in d.get("services") or []:
+            t = (snap["doors"].get(_door_url(d, r)) or {}).get("tokens")
+            if t:
+                rows[str(r.get("id") or "").lower()] = t
+        out[name] = {"meshd": (snap["doors"].get(_door_url(d, None)) or {}).get("tokens"),
+                     "rows": rows}
+    return {"at": snap["at"], "doors": out}
+
+
+def _passive(node: dict, rows: list[dict], snap: dict | None) -> dict:
+    """price=true's answer: the per-door token price of the tools/list
+    payload, read from the snapshot (never measured inline)."""
+    if not snap:
+        return {}
+    return {"passive": {
+        "meshd": (snap["doors"].get(_door_url(node, None)) or {}).get("tokens"),
+        "rows": {str(r.get("id") or "").lower():
+                 (snap["doors"].get(_door_url(node, r)) or {}).get("tokens")
+                 for r in rows if str(r.get("kind", "")).lower() == "gateway"}},
+        "price_note": "tokens = the door's tools/list, paid on EVERY model "
+                      "request (no prompt cache locally); measure before "
+                      "wiring a small model to a door"}
 
 
 def deliver(name: str, token: str, node: str, actor: str = "portal") -> dict:

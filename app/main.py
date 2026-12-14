@@ -2130,8 +2130,15 @@ def create_app() -> FastAPI:
                          "ctx": max(512, min(262144, ctx))}
             except ValueError:
                 g = None
+        # P6: the price of a door, on the page. The view reads the cached
+        # snapshot and asks for a fill in the background -- a view never
+        # waits on the mesh, and the owner sees the token cost of each
+        # announced door (the edge-model budget, visible).
+        meshsvc.prices(refresh=True, background=True, nodes=b.get("nodes"))
         return templates.TemplateResponse(
-            request, "place.html", {"b": b, "gate": g, "res": res})
+            request, "place.html",
+            {"b": b, "gate": g, "res": res,
+             "prices": meshsvc.price_map(b.get("nodes"))})
 
     # mesh.place ACTOR lane (owner GO 2026-11-17): lease-backed VRAM
     # offload of remote router models. Two-phase confirm-gate: this route
