@@ -72,8 +72,9 @@ fn node_name() -> String {
 // want headroom; 3 GiB VRAM / 12 GiB RAM free is "someone is using this box".
 const VRAM_FREE_MIN_MIB: u64 = 3072;
 const RAM_FREE_MIN_MIB: u64 = 12288;
-// stop/start denial list: portal brain, agent harness, self (phase 2 node policy)
-const DENY_STOP: [&str; 4] = ["llama-router", "opencode-agent", "meshd", "portal"];
+// stop/start denial list: portal brain, agent harness, self (phase 2 node policy),
+// and halo-kb (the knowledge door rides the portal unit - its row is observation-only)
+const DENY_STOP: [&str; 5] = ["llama-router", "opencode-agent", "meshd", "portal", "halo-kb"];
 
 // ---------------- lease ledger ----------------
 
