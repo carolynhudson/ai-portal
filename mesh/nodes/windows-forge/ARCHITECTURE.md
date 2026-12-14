@@ -12,7 +12,7 @@ idle means GIVING MEMORY BACK, not hovering.
 | comfyui | 8188 | ComfyUI 0.43 engine, 2080 Ti | none | firewall: portal IP |
 | forge-mcp | 8096 | MCP gateway + supervisor (python) | none | firewall: portal IP |
 | llama-router | 8082 | llama.cpp router, 7-model library | bearer (no key = 401) | firewall: portal IP |
-| opencode-agent | 24096 | remote harness (opencode serve) | NONE ENFORCED (see 3c) | firewall: portal IP |
+| opencode-agent | 24096 | remote harness (opencode serve) | Basic ENFORCED (2.5.1, measured 2026-12-14; see 3c) | firewall: portal IP |
 | llama-prose | 8081 | RETIRED 2026-11-12 | bearer | was portal IP |
 
 Idle cost after this pass: llama-server procs 0 GB resident (router cold,
@@ -29,7 +29,10 @@ endpoint (all 200 with no credentials and with a wrong one). Keys were
 theater; the firewall is the real gate. Fixed: launcher now pins
 OPENCODE_SERVER_PASSWORD to the shared subagent token (stable credential,
 forward-compatible with builds that do enforce), agent_server.json records
-the stable form, and the honest contract is documented.
+the stable form, and the honest contract is documented. ADDENDUM 2026-12-14:
+the box now runs opencode 2.5.1 and the pinned stable credential is
+ENFORCED (401 on /api/* without it) - the forward-compat bet paid; the
+"no auth" finding above stands as dated history (2026-11-12).
 b. **"router shows no models"**: the router requires the bearer key; an
 unkeyed GET /v1/models is 401 (not an empty list). A portal probe without
 the token reports exactly the observed complaint. Now: one token for every
@@ -72,8 +75,12 @@ C:\forge\
 - **comfyui = the engine.** Keep-process, free-models lifecycle.
 
 ### 3c. Auth reality (measured) + direction
-Firewall (per-port, portal-IP-only) is today's gate; bearer token is real
-only on the llama router. opencode enforces nothing (2.2.7). DIRECTION:
+Firewall (per-port, portal-IP-only) is the FIRST gate. opencode 2.5.1
+(measured 2026-12-14) ENFORCES HTTP Basic on /api/*: 401 without the
+stable token, 200 with opencode:<subagent key> - the 2026-11-12 law
+"2.2.7 enforces nothing" is obsolete (the box was updated). Non-/api GET
+paths serve the SPA index (200, no data), so the health probe is
+GET /api/info (Basic). Bearer on the llama router stays real. DIRECTION:
 meshd (Rust) becomes the front door - one token checked in one place,
 per-service proxying, lease ledger, and idle governance (a render lease can
 force model sleep; a user-session signal can quiesce everything). Until

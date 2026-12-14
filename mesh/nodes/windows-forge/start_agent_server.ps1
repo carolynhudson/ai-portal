@@ -5,13 +5,13 @@
 #
 # Security model (audited 2026-11-12):
 #   - inbound TCP 24096 allowed ONLY from the portal box 192.168.1.228
-#   - MEASURED LAW: opencode-cli 2.2.7 'serve' enforces NO auth on ANY
-#     endpoint (all 200 without credentials even with OPENCODE_SERVER_PASSWORD
-#     set). The password is set from the shared subagent key for FORWARD
-#     COMPATIBILITY (builds that enforce will not spring a random key on the
-#     portal at boot); agent_server.json now records the STABLE credential
-#     (user 'opencode', password = C:\forge\llama\subagent_key.txt) - no more
-#     per-boot random passwords the portal can never have.
+#   - MEASURED LAW (updated 2026-12-14): the box runs opencode 2.5.1 and it
+#     ENFORCES HTTP Basic on /api/* - 401 without credentials, 200 with user
+#     'opencode' + C:\forge\llama\subagent_key.txt. The 2.2.7-era law ("NO
+#     auth on ANY endpoint") is obsolete; the stable credential pinned for
+#     FORWARD COMPATIBILITY is now the real gate (firewall stays the first
+#     gate). agent_server.json records the STABLE credential - no per-boot
+#     random passwords the portal can never have.
 #   - working folder is C:\forge\kit; project opencode.json denies edits
 #     outside the kit. NOTE: the bash tool is not OS-sandboxed - the
 #     portal box is the trust boundary, exactly like the forge itself.
@@ -59,7 +59,7 @@ Start-Process -FilePath $cli.FullName -ArgumentList @("serve", "--hostname", $Li
 # STABLE credentials: same token as the llama router (one mesh token law).
 (@{ url = ("http://RainbowBlock.home.lan:{0}" -f $Port);
     user = "opencode"; password_file = $KeyFile; port = $Port;
-    note = "password = contents of password_file; opencode-cli 2.2.7 enforces NO auth (firewall gates the port)" } |
+    note = "password = contents of password_file; opencode 2.5.1 enforces Basic on /api/* (firewall gates the port first)" } |
     ConvertTo-Json) | Set-Content -Path $meta -Encoding ASCII
 Write-Output ("launched agent server on " + $Listen + ":" + $Port + "; logs: " + $logOut + " / " + $logErr)
 Write-Output ("stable credentials (shared subagent token) recorded in " + $meta)

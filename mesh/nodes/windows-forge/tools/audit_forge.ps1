@@ -43,16 +43,16 @@ try {
     Write-Output ("  8081: " + $_.Exception.Message.Substring(0, [Math]::Min(120, $_.Exception.Message.Length)))
 }
 
-Write-Output "=== opencode 24096: no-auth vs agent_server.json creds ==="
+Write-Output "=== opencode 24096: no-auth vs agent_server.json creds (2.5.1 enforces Basic on /api/*) ==="
 try {
-    Invoke-WebRequest -Uri "http://127.0.0.1:24096/global/health" -UseBasicParsing -TimeoutSec 10 | Out-Null
-    Write-Output "  no-auth: ACCEPTED (no gate!)"
-} catch { Write-Output ("  no-auth: HTTP rejected (good): " + $_.Exception.Message.Substring(0, [Math]::Min(60, $_.Exception.Message.Length))) }
+    Invoke-WebRequest -Uri "http://127.0.0.1:24096/api/info" -UseBasicParsing -TimeoutSec 10 | Out-Null
+    Write-Output "  no-auth: ACCEPTED (auth NOT enforced - alarm)"
+} catch { Write-Output ("  no-auth: rejected, auth enforced (good): " + $_.Exception.Message.Substring(0, [Math]::Min(60, $_.Exception.Message.Length))) }
 if (Test-Path "C:\forge\kit\agent_server.json") {
     $m = Get-Content "C:\forge\kit\agent_server.json" -Raw | ConvertFrom-Json
     $b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($m.user + ":" + $m.password))
     try {
-        $r = Invoke-RestMethod -Uri ("http://127.0.0.1:" + $m.port + "/global/health") -Headers @{ Authorization = ("Basic " + $b64) } -TimeoutSec 10
+        $r = Invoke-RestMethod -Uri ("http://127.0.0.1:" + $m.port + "/api/info") -Headers @{ Authorization = ("Basic " + $b64) } -TimeoutSec 10
         Write-Output ("  creds from agent_server.json: OK  " + ($r | ConvertTo-Json -Compress).Substring(0, 120))
     } catch {
         Write-Output ("  creds from agent_server.json: FAILED: " + $_.Exception.Message.Substring(0, [Math]::Min(120, $_.Exception.Message.Length)))
