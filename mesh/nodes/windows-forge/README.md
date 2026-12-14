@@ -1,4 +1,4 @@
-# Windows agent - opencode on RainbowBlock, brain in the Halo router
+# Windows agent — opencode on RainbowBlock, brain in the Halo router
 
 > **The node architecture (services, ports, tokens, idle law, meshd contract)
 > is documented in [ARCHITECTURE.md](ARCHITECTURE.md); the machine-readable
@@ -7,7 +7,7 @@
 The second lane of the forge plan: the Windows box gets **its own agent**
 (opencode) that thinks with the Halo box's llama.cpp router over the LAN.
 The kit in `../windows-forge` remains the human path; this lane is for
-everything after: parse-error archaeology, install babysitting, upkeep -
+everything after: parse-error archaeology, install babysitting, upkeep —
 the agent reads `AGENTS.md` (the mission brief: what to do, the hard
 rules, the definition of done) and fixes the box itself.
 
@@ -17,7 +17,7 @@ opencode ships a list of known providers; llama.cpp is not one of them,
 and it doesn't need to be: a llama.cpp server (which is what the router
 is) speaks the OpenAI wire protocol, so you **declare** it as an
 OpenAI-compatible provider. `opencode.json` in this folder is exactly
-that declaration - provider name `llamarouter`, `@ai-sdk/openai-compatible`,
+that declaration — provider name `llamarouter`, `@ai-sdk/openai-compatible`,
 `baseURL http://192.168.1.228:8080/v1`, four models (the small coders
 that coexist with the portal; the 84 GB resident model is deliberately
 absent, see below). The Desktop app and the TUI read the same config.
@@ -40,7 +40,7 @@ absent, see below). The Desktop app and the TUI read the same config.
    powershell -ExecutionPolicy Bypass -File .\check_agent_link.ps1
    ```
    Expect the model list. (The router is already bound `0.0.0.0:8080` on
-   this network - `ss` on the Halo box says so. If TCP fails, the router
+   this network — `ss` on the Halo box says so. If TCP fails, the router
    bind is the owner's Settings page, confirm-gated by design.)
 4. **Start the session:**
    ```powershell
@@ -48,7 +48,7 @@ absent, see below). The Desktop app and the TUI read the same config.
    opencode
    ```
    Model: the config default - the router's resident model
-   (`ukisai/Swift-1.5-Qwen3.8-Flash-Next.:IQ3_S` as of generation;
+   (`ukisai/Swift-1.5-Qwen3.8-Flash-Next…:IQ3_S` as of generation;
    the config is generated from the live router, see below).
    First message: `Read AGENTS.md and carry out the mission. Report at the end.`
 
@@ -86,7 +86,7 @@ key, and the first one to be able to skip lessons already paid for.
    ```
    The token is printed **once** (the portal stores its hash); the command
    prints the `mcp` block ready to paste, token included.
-2. Paste that block into `opencode.json` - `opencode.json` in this folder
+2. Paste that block into `opencode.json` — `opencode.json` in this folder
    is the shape, with the token left as a placeholder because **secrets
    never live in kit files**:
    ```json

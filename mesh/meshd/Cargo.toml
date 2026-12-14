@@ -20,9 +20,13 @@ tower-http = { version = "0.7.1", features = ["trace"] }
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 
-# The box workspace carried this profile (kit-era law): thin LTO + strip keeps
-# the deployed exe small. Measured 2026-12-14: profile-less build shipped
-# 11,950,592 B vs 11,718,656 B with it.
+# The box workspace carried this profile (kit-era law): thin LTO + strip.
+# Measured on RainbowBlock 2026-12-14: the GNU/mingw route is REQUIRED for
+# the size win - on MSVC, strip is a NO-OP on COFF (symbols land in a 7.4 MB
+# .pdb) and thin LTO GROWS the link. GNU+profile 11,904,512 B vs MSVC
+# no-profile 11,950,592 B vs MSVC+profile 12,372,480 B. Build meshd on
+# Windows with the stable-x86_64-pc-windows-gnu toolchain, PATH prefixed
+# C:\forge\dev\mingw64\bin (kit tools\rust_env_path.ps1).
 [profile.release]
 lto = "thin"
 strip = true
