@@ -25,8 +25,8 @@ import threading
 
 import pytest
 
-from app.core import (agents, db, kb_http, meshhub, meshplace, meshstatus,
-                      meshsvc, portalsettings)
+from app.core import (agents, db, kb_http, kb_mcp, meshhub, meshplace,
+                      meshstatus, meshsvc, portalsettings)
 
 
 @pytest.fixture()
@@ -601,3 +601,43 @@ def test_price_true_kicks_its_own_fill(mesh_db, monkeypatch):
     out = meshsvc.services(actor="portal", brief=True, price=True)
     assert seen["kw"] == (True, True), "the ask fills off-request, never inline in the answer"
     assert "measuring" in out["doors"][0]["passive"].get("state", "")
+
+
+# ------------------------------------------------- P7: the door speaks the model's size
+
+def test_the_door_speaks_the_size_of_a_small_identity(mesh_db, monkeypatch):
+    """The acceptance test's finding (2026-12-14): a 2B model in an 8k
+    window paid ~1,656 tokens of description it never needed, and called
+    mesh_services WITHOUT brief - a ~10 KB answer, half the window, paid
+    again on every later request. So the owner names small identities and
+    the door shapes itself: dense descriptions, schemas intact, and brief
+    is the DEFAULT (enforced, not suggested)."""
+    from types import SimpleNamespace
+    _, tok = agents.issue("tiny-harness", scopes=("read", "write"))
+    monkeypatch.setattr(portalsettings, "get_value",
+                        lambda key, *a, **k: "tiny-harness"
+                        if key == "mesh_small_context" else "")
+    req = SimpleNamespace(headers={"authorization": f"Bearer {tok}"}, cookies={})
+    assert kb_http._identity(req)[0] == "agent:tiny-harness"
+    assert kb_http._is_small("agent:tiny-harness") is True
+    assert kb_http._is_small("agent:big-session") is False
+    assert kb_http._is_small("portal") is False, "the portal session is a big session"
+
+    full = kb_mcp.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})["result"]["tools"]
+    dense = kb_mcp.dense(full)
+    hinted = [t | {"description": t["description"] + kb_http._SMALL_HINT.get(t["name"], "")}
+              for t in dense]
+    f, d, h = len(json.dumps(full)), len(json.dumps(dense)), len(json.dumps(hinted))
+    assert d < f * 0.8 and h < f * 0.85, \
+        f"dense must pay for less prose (full {f} -> dense {d} -> hinted {h})"
+    assert all(t.get("inputSchema") for t in dense), "validation is not prose: schemas stay"
+    assert all(len(t["description"]) <= 330 for t in hinted)
+
+    call = {"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+            "params": {"name": "mesh_services", "arguments": {}}}
+    shaped = kb_http._small_defaults("mesh_services", call, "agent:tiny-harness")
+    assert shaped["params"]["arguments"]["brief"] is True, "the flag a 2B model forgets"
+    explicit = {"params": {"name": "mesh_services", "arguments": {"brief": False}}}
+    assert kb_http._small_defaults("mesh_services", explicit, "agent:tiny-harness") is explicit, \
+        "defaults are shaped, capability is not hidden"
+    assert kb_http._small_defaults("mesh_services", call, "agent:big-session") is call

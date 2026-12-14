@@ -190,6 +190,22 @@ TOOLS = [
 ]
 
 
+def dense(tools: list[dict]) -> list[dict]:
+    """The small-context shape (P7, 2026-12-14): one short sentence per
+    tool, schemas INTACT (validation is not prose). A 2B model in an 8k
+    window pays for every description on every request - measured on this
+    mesh, the door's full list is ~1,656 tokens, a fifth of the window,
+    70% of the first prompt. The first sentence carries the verb; the
+    rest of the prose is for humans and big sessions."""
+    out = []
+    for t in tools:
+        head = str(t.get("description") or "").split(". ")[0].strip()
+        if len(head) > 160:
+            head = head[:157].rstrip() + "..."
+        out.append(dict(t) | {"description": head + ("." if head and not head.endswith(".") else "")})
+    return out
+
+
 def _result(payload) -> dict:
     return {"content": [{"type": "text", "text": json.dumps(payload, default=str)}]}
 

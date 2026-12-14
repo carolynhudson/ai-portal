@@ -31,7 +31,7 @@ import json
 
 from fastapi.responses import JSONResponse
 
-from . import agents, config as cfg, db, kb_mcp
+from . import (agents, config as cfg, db, kb_mcp, portalsettings)
 
 # Scope -> tools. memory_remove and memory_reindex are portal-session only:
 # a destructive tool on a token that can leak off-box is not a trade worth
@@ -69,6 +69,53 @@ def _identity(request):
     if token and cfg.token_valid(_settings(), token):
         return "portal", PORTAL_TOOLS
     return None
+
+
+_SMALL_HINT = {
+    # The facts a small session must not have to remember: the door states
+    # them where the model reads them (the description), and ENFORCES the
+    # one that matters - mesh_services defaults to brief for these
+    # identities, so a 2B model cannot forget it into a 4k-token answer.
+    "mesh_services": " [small context: brief is the DEFAULT (brief=false for card "
+                     "bodies); price=true adds each door's token cost]",
+    "mesh_call": " [small context: omit args to receive the target's schema; "
+                 "results are capped]",
+}
+
+
+def _small_names() -> tuple[str, ...]:
+    """Owner data, read live: the door must be able to change an identity's
+    size between sessions without a restart."""
+    try:
+        raw = portalsettings.get_value("mesh_small_context")
+    except Exception:  # noqa: BLE001 -- a missing setting means nobody is small
+        return ()
+    return tuple(n.strip().lower() for n in str(raw or "").split(",") if n.strip())
+
+
+def _is_small(actor: str) -> bool:
+    """The door speaks the model's size (P7): only issued identities are
+    shaped; the portal's own session is a big session by definition."""
+    if not actor.startswith("agent:"):
+        return False
+    return actor.split(":", 1)[1].strip().lower() in _small_names()
+
+
+def _small_defaults(tool: str, body: dict, actor: str) -> dict:
+    """The ENFORCEMENT half of P7: a small-context identity that asks for
+    the mesh inventory without saying `brief` gets the BRIEF answer. The
+    full view is ~10 KB (half of an 8k window) and is paid again on every
+    later request; a 2B model that forgets the flag should not be able to
+    cost a session its window. Saying brief=false explicitly still gets
+    the full view - the door shapes defaults, it does not hide capability."""
+    if tool != "mesh_services" or not _is_small(actor):
+        return body
+    args = (body.get("params") or {}).get("arguments")
+    if isinstance(args, dict) and "brief" in args:
+        return body
+    params = dict(body.get("params") or {})
+    params["arguments"] = dict(args if isinstance(args, dict) else {}) | {"brief": True}
+    return dict(body) | {"params": params}
 
 
 def handle_request(request, raw: bytes) -> JSONResponse:
@@ -110,7 +157,14 @@ def handle_request(request, raw: bytes) -> JSONResponse:
     if method == "tools/list":
         out = kb_mcp.handle(body)
         out["result"]["tools"] = [t for t in out["result"]["tools"] if t["name"] in allowed]
-        db.event(actor, "mcp.tools", f"visible={len(out['result']['tools'])}")
+        small = _is_small(actor)
+        if small:
+            out["result"]["tools"] = [
+                t | {"description": t["description"] + _SMALL_HINT.get(t["name"], "")}
+                for t in kb_mcp.dense(out["result"]["tools"])]
+        db.event(actor, "mcp.tools",
+                 f"visible={len(out['result']['tools'])} dense={1 if small else 0} "
+                 f"bytes={len(json.dumps(out['result']['tools']))}")
         return JSONResponse(out)
 
     if method == "tools/call":
@@ -125,9 +179,12 @@ def handle_request(request, raw: bytes) -> JSONResponse:
                              f"Allowed here: {', '.join(allowed)}. The portal's own "
                              f"session holds the tools no token carries."}]}},
                 headers={"X-Mesh-Scope": ",".join(allowed)})
-        out = kb_mcp.handle(body, actor=actor)
+        out = kb_mcp.handle(_small_defaults(tool, body, actor), actor=actor)
         ok = 1 if not (out.get("result") or {}).get("isError") else 0
-        db.event(actor, "mcp.call", f"tool={tool} ok={ok} bytes={len(json.dumps(args))}")
+        auto = " brief=auto" if (tool == "mesh_services" and _is_small(actor)
+                                 and "brief" not in args) else ""
+        db.event(actor, "mcp.call",
+                 f"tool={tool} ok={ok} bytes={len(json.dumps(args))}{auto}")
         return JSONResponse(out)
 
     out = kb_mcp.handle(body)

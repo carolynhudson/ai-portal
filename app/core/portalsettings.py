@@ -97,6 +97,20 @@ PORTAL_SETTINGS: dict[str, dict[str, Any]] = {
                 "(e.g. agent-token-rainbowblock-audio). Empty means no record is "
                 "fetchable over the door; mesh_services reports the live list.",
     },
+    # The door speaks the model's size (P7): named identities get a DENSE
+    # tools/list (short descriptions) and mesh_services defaults to
+    # brief=true, because a small-context harness cannot be trusted to
+    # remember the compact flags. The list is owner data: agents are named
+    # by slug, and an unlisted identity is unaffected.
+    "mesh_small_context": {
+        "kind": "text",
+        "shape": "list",
+        "default": "",
+        "help": "Comma-separated agent names whose sessions have small context "
+                "windows: the door sends them dense tool descriptions and "
+                "defaults mesh_services to brief=true. Empty = every identity "
+                "gets the full descriptions.",
+    },
     # The dashboard's vitals thresholds (queue 41). Registered here, in the registry the settings
     # page reads, because the operator's rule is that a threshold they cannot change is a threshold
     # they do not own. The numbers are the defaults the plan records for this box; the reader lives
@@ -454,6 +468,19 @@ def set_value(key: str, value: Any) -> dict[str, Any]:
         if bad:
             return {"ok": False, "key": key,
                     "error": "record names are slugs (lowercase letters, digits, "
+                             "dashes): " + ", ".join(sorted(set(bad)))}
+        norm = ",".join(dict.fromkeys(names))
+        db.set_setting(key, norm)
+        return {"ok": True, "key": key, "value": norm, "names": names}
+
+    if key == "mesh_small_context":
+        # Agent slugs, same law as mesh_agent_secrets: the door shapes its
+        # answer per identity, so a typo means a silent full-size list.
+        names = [s.strip().lower() for s in str(value or "").split(",") if s.strip()]
+        bad = [s for s in names if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,63}", s)]
+        if bad:
+            return {"ok": False, "key": key,
+                    "error": "agent names are slugs (lowercase letters, digits, "
                              "dashes): " + ", ".join(sorted(set(bad)))}
         norm = ",".join(dict.fromkeys(names))
         db.set_setting(key, norm)
