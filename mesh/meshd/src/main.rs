@@ -179,7 +179,22 @@ fn resolve_token(root: &str) -> Option<String> {
 }
 
 async fn check_auth(State(token): State<Option<String>>, req: axum::http::Request<axum::body::Body>, next: Next) -> Response {
-    match &token {
+    // The startup resolution (main) is a snapshot: a node that boots while
+    // its leaf is broken caches None and answers 503 forever -- measured on
+    // halo 2026-12-13, the door stayed dead until an operator restarted it.
+    // So when the snapshot is None, re-resolve on demand: when the mesh
+    // heals, the door heals, no operator act.
+    let expected = match &token {
+        Some(t) => Some(t.clone()),
+        None => {
+            let root = root();
+            tokio::task::spawn_blocking(move || resolve_token(&root))
+                .await
+                .ok()
+                .flatten()
+        }
+    };
+    match expected {
         None => {
             // no token resolvable: serve nothing sensitive
             (StatusCode::SERVICE_UNAVAILABLE, "meshd: no token resolvable").into_response()

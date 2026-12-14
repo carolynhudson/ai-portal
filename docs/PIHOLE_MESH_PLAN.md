@@ -1235,6 +1235,26 @@ key -- meshd cards said "catalog" for everything, stickiness was flying
 blind. Fixed (11 Rust tests): halo's card face now shows
 Swift-Flash-Next-IQ3_S "loaded" and the rest "unloaded", honestly.
 
+**25r -- the token at the door heals (meshd 0.3.6, 2026-12-13).**
+halo's meshd answered every MCP call with 503 "no token resolvable"
+while /healthz hummed. Cause, measured: meshd resolves the ONE-token
+ONCE at startup (meshctl get subagent-key, hub-first); halo's daemon
+booted Dec 11 while the leaf was rotten, meshctl failed, and the None
+was cached -- the door stayed dead for two days after the leaf healed,
+an operator restart away. Law: a node's door must heal when the node
+heals. check_auth now re-resolves on demand whenever the startup
+snapshot is None (spawn_blocking; the re-resolve rides only the dead
+path, healthy doors never pay it). Proven by controlled experiment:
+meshd booted against a failing meshctl wrapper -> 503; the wrapper
+healed mid-process -> the next bearer call answered 200, no restart.
+Deployed on halo (0.3.6, 0.3.5 kept as .bak). The Windows node keeps
+meshd 0.3.2 -- its door resolved at boot and self-heal is a kit sync
+item, not an outage. The portal side of the same round: door discovery
+is owner DATA (Settings -> Mesh doors, `mesh_doors`, one meshd URL per
+node, port required); nodes announce services, the portal enumerates
+doors, and the forge's ComfyUI URL is named for what it is -- the seed
+door, not a service registry.
+
 ## §26 -- CAX80 hardening notes (owner 2026-11-17: bounded research, analysis only)
 
 Owner asked what the gateway (NETGEAR Nighthawk **CAX80**, AX6000 Wi-Fi 6
