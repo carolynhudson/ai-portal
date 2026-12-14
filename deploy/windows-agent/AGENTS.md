@@ -54,7 +54,15 @@ remembers what it learned. Start from that memory, and add to it:
    shared store (Health page, Mesh section) or rejects it. Never re-add a
    pending fact because a search shows it "only" pending: one write, one
    promotion.
-4. **Never write a secret.** Tokens, passwords, key-file contents. The door
+4. **Discover the mesh through the door, not through config.**
+   `mesh_services` (with `brief: true` to spare tokens; `node`/`kind`
+   to filter) answers what the mesh runs RIGHT NOW: nodes, service
+   cards, and the registry rows each node announces (id, port, state).
+   `mesh_fetch` returns only hub records the owner has allowlisted.
+   Never hard-code a service URL into harness settings to chase a mesh
+   change - the mesh IS the inventory, and your config is one door +
+   one token.
+5. **Never write a secret.** Tokens, passwords, key-file contents. The door
    refuses them; do not test it.
 
 The door is the portal's MCP over HTTP (`halo-kb` in your `opencode.json`,

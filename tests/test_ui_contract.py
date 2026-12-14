@@ -2541,3 +2541,16 @@ def test_settings_homes_mesh_services_on_the_mesh_not_on_the_page():
     assert "key: 'mesh_doors'" in tpl, "the card must save to the setting, not a secret lane"
     assert "seed door" in tpl, \
         "the forge URL row must name its real job (the seed door), not pose as a service registry"
+
+
+def test_place_shows_what_nodes_announce_not_what_the_portal_pins():
+    """The site-side half of mesh visibility: /place renders each node's
+    registry rows (services.json via mesh_status) as 'announced' chips -
+    id, port, meshd's observed state. halo-kb (the knowledge door) shows
+    there like any other service: the portal site displays the mesh's own
+    announcement, never a portal-maintained service list."""
+    tpl = (ROOT / "web" / "templates" / "place.html").read_text()
+    assert "announced:" in tpl, "the announced-services row is gone"
+    assert "{{ s.id }}:{{ s.port }}" in tpl and "s.observed.state" in tpl, \
+        "the chips must carry the port and the observed state"
+    assert "n.services" in tpl, "the row must ride the harvested rows, not a page-local list"

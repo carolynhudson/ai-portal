@@ -96,7 +96,38 @@ hub-first and fall back to a file, exactly like
   non-allowlisted one, naming the law;
 * `mesh_services` degrades per lane (hub down, door down) and never
   lists a value;
+* `mesh_services(brief=true)` is markedly cheaper than the full view
+  (counts per kind + rows, no card bodies, hub names only); `node`/
+  `kind` filter to one door / one kind;
 * a read token sees both mesh tools at `tools/list`;
 * issue with `deliver_to` puts record `agent-token-<name>` addressed
   to the node; a hub failure does not fail the issue;
 * revoke rm's the record and reports the outcome.
+
+## Harness bootstrap law (owner 2026-12-13)
+
+The open question the owner asked: how does a harness (opencode, or any
+MCP client) reach the mesh's services **without** the operator editing
+harness settings every time the mesh changes? The answer the mesh shape
+already implies, made explicit:
+
+1. **The harness config is ONE door and ONE token.** The `halo-kb`
+   entry: the portal's MCP URL and the issued token. No service URLs,
+   no ports, no per-service rows in harness config, ever.
+2. **The mesh answers inventory at runtime.** `mesh_services` is the
+   tool: hub nodes, each door's service cards, and every node's
+   announced registry rows (id, kind, port, observed state). Small
+   models call `brief=true` (counts + rows — measured ~3x+ smaller
+   than the full view); `node`/`kind` filter further. A service added
+   to a node's `services.json` is discoverable through the door the
+   day it exists — no harness edit. The portal site shows the same
+   announcement (`/place`, "announced" chips).
+3. **Credentials are a lane, not a config.** `mesh_fetch` serves
+   owner-allowlisted hub records; issuance stays a portal-owner act
+   behind the confirm-gate. The auth/issuance surface is exactly the
+   "special-purpose service" the owner allows: it lives on the portal,
+   independent of the mesh, and it speaks through the same one door.
+4. **The door itself is mesh-visible.** `halo-kb` is a registry row on
+   halo (announced, never a credential), so a harness can DISCOVER the
+   door from any node it can reach — the bootstrap is one URL + one
+   token, and everything behind it is data.

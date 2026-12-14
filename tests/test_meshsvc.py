@@ -83,6 +83,67 @@ def test_meshd_v0_cards_are_mapped_and_registry_rows_ride(mesh_db, monkeypatch):
     assert d["services"][0]["id"] == "audio-mcp" and d["services"][0]["port"] == 8097
 
 
+def test_mesh_services_brief_is_the_small_model_answer(mesh_db, monkeypatch):
+    """Harness bootstrap law (owner 2026-12-13): one door + one token in
+    the harness config; the mesh answers inventory at runtime. brief=true
+    must fit a small model's context: counts per kind + compact rows, no
+    card bodies, hub names only - and it must be MUCH smaller than the
+    full view over the same mesh."""
+    doors = {"nodes": [
+        {"ok": True, "url": "http://halo:8092", "node": "halo",
+         "cards": [{"service": f"m{i}", "kind": "llm-router", "state": "idle",
+                    "pref": "med", "limits": {"concurrency": 1}} for i in range(20)],
+         "services": [{"id": "halo-kb", "display": "x" * 400, "kind": "gateway",
+                       "port": 8090, "status": "enabled",
+                       "observed": {"state": "running"}}]},
+        {"ok": True, "url": "http://rb.home.lan:8092", "node": "rainbowblock",
+         "cards": [{"service": "z_image", "kind": "image-forge", "state": "rendering",
+                    "pref": "low"}],
+         "services": [{"id": "audio-mcp", "kind": "gateway", "port": 8097,
+                       "status": "enabled", "observed": "running"}]}]}
+    monkeypatch.setattr(meshhub, "nodes", lambda: [
+        {"name": "forge", "roles": ["forge"], "agepub": "age1" + "x" * 60,
+         "fp": "f" * 64, "added": 1}])
+    monkeypatch.setattr(meshhub, "listing", lambda: [
+        {"name": "subagent-key", "kind": "secret", "size": 564,
+         "recipients": ["halo"], "updated": 1}])
+    monkeypatch.setattr(meshplace, "bundle", lambda force=False: doors)
+    full = meshsvc.services(actor="agent:x")
+    b = meshsvc.services(actor="agent:x", brief=True)
+    s_full, s_brief = len(json.dumps(full)), len(json.dumps(b))
+    assert s_brief * 3 < s_full, f"brief must be markedly cheaper: {s_brief} vs {s_full}"
+    halo = next(d for d in b["doors"] if d["node"] == "halo")
+    assert "cards" not in halo and halo["card_kinds"]["llm-router"] == {"cards": 20, "idle": 20}
+    assert halo["rows"][0] == {"id": "halo-kb", "kind": "gateway", "port": 8090,
+                               "state": "running"}
+    rb = next(d for d in b["doors"] if d["node"] == "rainbowblock")
+    assert rb["rows"][0]["state"] == "running", "string-form observed must map too"
+    assert b["hub"]["nodes"] == [{"name": "forge", "roles": ["forge"]}], "names, not fingerprints"
+    assert b["records"]["records"] == [{"name": "subagent-key", "kind": "secret"}]
+    assert b["fetchable"] == full["fetchable"] and "note" in b
+
+
+def test_mesh_services_filters_land_on_one_door_and_kind(mesh_db, monkeypatch):
+    monkeypatch.setattr(meshhub, "nodes", lambda: [])
+    monkeypatch.setattr(meshhub, "listing", lambda: [])
+    monkeypatch.setattr(meshplace, "bundle", lambda force=False: {"nodes": [
+        {"ok": True, "url": "http://halo:8092", "node": "halo",
+         "cards": [{"service": "m", "kind": "llm-router", "state": "idle"}],
+         "services": [{"id": "halo-kb", "kind": "gateway", "port": 8090,
+                       "status": "enabled"}]},
+        {"ok": True, "url": "http://rb:8092", "node": "rainbowblock",
+         "cards": [{"service": "z_image", "kind": "image-forge", "state": "idle"}],
+         "services": [{"id": "audio-mcp", "kind": "gateway", "port": 8097},
+                      {"id": "comfyui", "kind": "engine", "port": 8188}]}]})
+    n = meshsvc.services(actor="agent:x", node="rainbowblock")
+    assert [d["node"] for d in n["doors"]] == ["rainbowblock"]
+    k = meshsvc.services(actor="agent:x", node="rainbow", kind="gateway")
+    d = k["doors"][0]
+    assert [r["id"] for r in d["services"]] == ["audio-mcp"]
+    assert d["cards"] == [], "kind filter cuts cards too - the answer is about gateways"
+    assert meshsvc.services(actor="agent:x", node="nope")["doors"] == []
+
+
 # ------------------------------------------------------------------ allowlist
 
 def test_the_empty_default_fetches_nothing(mesh_db):

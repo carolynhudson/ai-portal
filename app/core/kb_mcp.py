@@ -126,11 +126,22 @@ TOOLS = [
     {
         "name": "mesh_services",
         "description": "Enumerate the mesh for an authenticated device: hub nodes, "
-                       "meshd service cards per door, hub-visible secret records "
-                       "(names only, never values), and which records mesh_fetch "
-                       "may serve (the owner's allowlist). Discovery only — grants "
-                       "are the portal owner's act.",
-        "inputSchema": {"type": "object", "properties": {}, "required": []},
+                       "meshd service cards per door, the nodes' announced registry "
+                       "rows (every service, with port and observed state), hub-"
+                       "visible secret records (names only, never values), and which "
+                       "records mesh_fetch may serve (the owner's allowlist). This "
+                       "is the mesh's answer to 'what can I use' — a harness needs "
+                       "only this door and one token; service changes on the mesh "
+                       "never edit harness config. For small contexts: brief=true "
+                       "returns counts + rows without card bodies; node/kind filter.",
+        "inputSchema": {"type": "object", "properties": {
+            "brief": {"type": "boolean",
+                      "description": "compact view: card counts per kind + registry "
+                                     "rows (id, kind, port, state); no card bodies"},
+            "node": {"type": "string", "description": "filter to one node (substring)"},
+            "kind": {"type": "string",
+                     "description": "filter cards/rows by kind, e.g. gateway, compute"}},
+            "required": []},
     },
     {
         "name": "mesh_fetch",
@@ -278,7 +289,9 @@ def call_tool(name: str, args: dict, actor: str = "portal") -> dict:
     if name in ("mesh_services", "mesh_fetch"):
         from . import meshsvc  # lazy: mesh deps stay off the stdio server's import path
         if name == "mesh_services":
-            return _result(meshsvc.services(actor=actor))
+            return _result(meshsvc.services(
+                actor=actor, brief=bool(args.get("brief")),
+                node=str(args.get("node") or ""), kind=str(args.get("kind") or "")))
         return _result(meshsvc.fetch(str(args.get("name") or ""), actor=actor))
     raise LookupError(f"unknown tool: {name}")
 

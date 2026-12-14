@@ -53,44 +53,96 @@ def fetchable() -> list[str]:
     return [s.strip().lower() for s in raw.split(",") if s.strip()]
 
 
-def services(actor: str = "portal") -> dict:
+def services(actor: str = "portal", brief: bool = False,
+             node: str = "", kind: str = "") -> dict:
     """What an authenticated device can see: hub nodes, meshd service
     cards, hub-visible records (names, never values), and what
     mesh_fetch would serve. Every lane degrades with its own reason,
-    like every mesh card does."""
+    like every mesh card does.
+
+    HARNESS BOOTSTRAP LAW (owner 2026-12-13): a harness config carries
+    ONE door and ONE token; the mesh answers inventory questions at
+    runtime, so service changes never edit harness settings. Small
+    models call with brief=true (counts + rows, no card bodies) and
+    filter with node/kind; the full view stays available for the owner's
+    pages and big-model sessions."""
+    brief = bool(brief)
+    node_f = (node or "").strip().lower()
+    kind_f = (kind or "").strip().lower()
     out: dict = {"at": time.time(), "caller": actor}
     try:
         nodes = meshhub.nodes()
         for n in nodes:
             n.pop("last", None)
+            if brief:
+                keep = {k: v for k, v in n.items() if k in ("name", "roles")}
+                n.clear()
+                n.update(keep)
         out["hub"] = {"ok": True, "nodes": nodes}
     except meshhub.MeshHubError as e:
         out["hub"] = {"ok": False, "error": str(e)[:160]}
     place = meshplace.bundle()
-    out["doors"] = [{k: d.get(k) for k in ("ok", "node", "url") if d.get(k)}
-                    | ({"error": d["error"]} if not d.get("ok") else
-                       {"cards": [{"id": c.get("id") or c.get("service"),
-                                   "display": c.get("display") or " ".join(
-                                       x for x in (c.get("kind"), c.get("service")) if x),
-                                   "health": c.get("health") or c.get("state"),
-                                   "pref": c.get("pref"),
-                                   "auth": c.get("auth", "")}
-                                  for c in d.get("cards", [])],
-                        # meshd 0.3.2 cards are schema v0 (service/kind/state, no
-                        # id/display/health) - the mapping above is what makes
-                        # them render. The registry rows (services.json via
-                        # mesh_status) ride beside the cards: they are how a
-                        # node announces a service the CARD lane does not cover
-                        # (the audio forge door has no cards until meshd grows
-                        # the lane - NODE_CONTRACT, P3), and they carry the
-                        # port: the enumeration answer to one remote_forge_url.
-                        "services": d.get("services", [])})
-                    for d in place.get("nodes", [])]
+    doors = []
+    for d in place.get("nodes", []):
+        if node_f and node_f not in str(d.get("node", "")).lower():
+            continue
+        base = {k: d.get(k) for k in ("ok", "node", "url") if d.get(k)}
+        if not d.get("ok"):
+            doors.append(base | {"error": d["error"]})
+            continue
+        rows = d.get("services", [])
+        cards = d.get("cards", [])
+        if kind_f:
+            rows = [r for r in rows if kind_f in str(r.get("kind", "")).lower()]
+            cards = [c for c in cards if kind_f in str(c.get("kind", "")).lower()]
+        if brief:
+            # counts, not bodies: the whole-mesh answer for a small model
+            kinds: dict = {}
+            for c in d.get("cards", []):
+                k = str(c.get("kind") or c.get("service") or "?")
+                s = kinds.setdefault(k, {"cards": 0, "idle": 0})
+                s["cards"] += 1
+                s["idle"] += 1 if c.get("state") == "idle" else 0
+            doors.append(base | {
+                "card_kinds": kinds,
+                "rows": [{"id": r.get("id"), "kind": r.get("kind"),
+                          "port": r.get("port"),
+                          # meshd sends observed as {state,...}; a row may
+                          # carry the plain string; the row's own status is
+                          # the last word when nothing was observed
+                          "state": (lambda o: o.get("state") if isinstance(o, dict) else o)(
+                              r.get("observed")) or r.get("status")}
+                         for r in rows]})
+        else:
+            doors.append(base | {
+                "cards": [{"id": c.get("id") or c.get("service"),
+                           "display": c.get("display") or " ".join(
+                               x for x in (c.get("kind"), c.get("service")) if x),
+                           "health": c.get("health") or c.get("state"),
+                           "pref": c.get("pref"),
+                           "auth": c.get("auth", "")}
+                          for c in cards],
+                # meshd 0.3.2 cards are schema v0 (service/kind/state, no
+                # id/display/health) - the mapping above is what makes
+                # them render. The registry rows (services.json via
+                # mesh_status) ride beside the cards: they are how a
+                # node announces a service the CARD lane does not cover
+                # (the audio forge door has no cards until meshd grows
+                # the lane - NODE_CONTRACT, P3), and they carry the
+                # port: the enumeration answer to one remote_forge_url.
+                "services": rows})
+    out["doors"] = doors
     try:
-        out["records"] = {"ok": True, "records": meshhub.listing()}
+        listing = meshhub.listing()
+        if brief:
+            listing = [{"name": r.get("name"), "kind": r.get("kind")}
+                       for r in listing]
+        out["records"] = {"ok": True, "records": listing}
     except meshhub.MeshHubError as e:
         out["records"] = {"ok": False, "error": str(e)[:160]}
     out["fetchable"] = fetchable()
+    if brief:
+        out["filters"] = {"brief": True, "node": node_f or None, "kind": kind_f or None}
     out["note"] = ("mesh_fetch serves only records listed in 'fetchable'; issuing "
                    "credentials is a portal-owner act behind the confirm-gate, never "
                    "a mesh tool. A token delivered to a node is fetched with "

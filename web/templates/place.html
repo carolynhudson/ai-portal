@@ -98,6 +98,16 @@ table.pl th{font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color
   {% if n.ok %}
     <h3>{{ n.node }} <span class="pl-tag">cards {{ n.cards|length }}</span>
       {% if n.policy %}<span class="pl-tag">{{ n.policy }}</span>{% endif %}</h3>
+    {% if n.services %}
+    {# the node's OWN announcement (services.json via mesh_status): every
+       service it runs, with port and meshd's observed state. The portal
+       never lists services - nodes do; this row is that law on the page.
+       halo-kb (the knowledge door) appears here like any other service. #}
+    <div class="pl-sum" style="margin-bottom:6px">announced:
+      {% for s in n.services %}<span class="pl-tag" title="{{ s.display or '' }} · {{ s.kind }} · {{ s.status or 'row' }}">
+        {{ s.id }}:{{ s.port }}{% if (s.observed or {}).get('state') %} · {{ s.observed.state }}{% endif %}</span>{% endfor %}
+    </div>
+    {% endif %}
     <div class="pl-scroll">
       <table class="pl">
         <tr><th>service</th><th>fills</th><th>kind</th><th>backend</th><th>vram min</th>
