@@ -564,3 +564,20 @@ def test_services_price_true_prices_rows_and_brief_stays_brief(mesh_db, monkeypa
     m = meshsvc.price_map()
     assert m["doors"]["rainbowblock"]["rows"]["audio-mcp"] > 0, \
         "the site's view of the snapshot: node -> rows -> tokens, no URLs"
+
+
+def test_price_true_kicks_its_own_fill(mesh_db, monkeypatch):
+    """A harness asking for prices cannot depend on a human opening the
+    page: the ask itself kicks the fill off-request, and an unmeasured
+    snapshot says so in words instead of leaving unexplained nulls."""
+    _priced_mesh(monkeypatch)
+    seen = {}
+
+    def fake_prices(refresh=False, nodes=None, background=False):
+        seen["kw"] = (refresh, background)
+        return {"at": 0.0, "doors": {}}
+
+    monkeypatch.setattr(meshsvc, "prices", fake_prices)
+    out = meshsvc.services(actor="portal", brief=True, price=True)
+    assert seen["kw"] == (True, True), "the ask fills off-request, never inline in the answer"
+    assert "measuring" in out["doors"][0]["passive"].get("state", "")

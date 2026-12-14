@@ -72,7 +72,10 @@ def services(actor: str = "portal", brief: bool = False,
     filter with node/kind; the full view stays available for the owner's
     pages and big-model sessions."""
     brief = bool(brief)
-    snap = prices() if price else None
+    # A harness that asks for prices must not depend on a human visiting
+    # the page: the ask itself kicks a background fill, and the answer
+    # says plainly when the numbers are not measured yet.
+    snap = prices(refresh=True, background=True) if price else None
     node_f = (node or "").strip().lower()
     kind_f = (kind or "").strip().lower()
     out: dict = {"at": time.time(), "caller": actor}
@@ -508,7 +511,7 @@ def _passive(node: dict, rows: list[dict], snap: dict | None) -> dict:
     payload, read from the snapshot (never measured inline)."""
     if not snap:
         return {}
-    return {"passive": {
+    out = {"passive": {
         "meshd": (snap["doors"].get(_door_url(node, None)) or {}).get("tokens"),
         "rows": {str(r.get("id") or "").lower():
                  (snap["doors"].get(_door_url(node, r)) or {}).get("tokens")
@@ -516,6 +519,10 @@ def _passive(node: dict, rows: list[dict], snap: dict | None) -> dict:
         "price_note": "tokens = the door's tools/list, paid on EVERY model "
                       "request (no prompt cache locally); measure before "
                       "wiring a small model to a door"}
+    if not snap["doors"]:
+        out["passive"]["state"] = ("measuring now: prices are taken on a "
+                                   "background pass, re-ask in a few seconds")
+    return out
 
 
 def deliver(name: str, token: str, node: str, actor: str = "portal") -> dict:
