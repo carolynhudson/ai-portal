@@ -133,11 +133,16 @@ already implies, made explicit:
    token, and everything behind it is data.
 5. **Tool schemas are a tree, not a deluge (P5, `mesh_call`).** Edge
    models make passive load the scarce resource: every connected MCP
-   server's `tools/list` rides EVERY request, and local llama.cpp has
-   no prompt cache to amortize it. Measured 2026-12-13: halo-kb ~1,490
-   tokens; audio-mcp ~2,200; forge-mcp ~1,310; meshd ~710–1,000. A
-   harness wired to every door pays ~6,700 tokens of pure schema on
-   every call — a third of a 20k-context edge model's window. So:
+   server's `tools/list` rides EVERY request. Measured 2026-12-13:
+   halo-kb ~1,490 tokens; audio-mcp ~2,200; forge-mcp ~1,310; meshd
+   ~710–1,000. A harness wired to every door pays ~6,700 tokens of pure
+   schema — a third of a 20k-context edge model's window. The acceptance
+   run (2026-12-14) refined the mechanism, honestly: llama-server DOES
+   report prompt-cache reads (2,259–4,434 tokens on later steps), so the
+   local engine amortizes the *prefill*. What it cannot amortize is
+   **space** — the schema occupies the window on every step, and on an
+   8k edge model that is a fifth of the window, permanently. That is the
+   cost the tree pays for, not the CPU. So:
    connect ONE door; `mesh_services(brief)` lists the roots (~2 KB);
    `mesh_call(door, tool)` reaches through — args omitted returns the
    target's schema as a result, and results are capped (`max_chars`,
@@ -174,3 +179,18 @@ already implies, made explicit:
    nulls. `/place` renders the same numbers as `~N tok` on the announced
    chips. A model that can see prices chooses its lane; that is the
    edge-model budget, made visible.
+7. **The door speaks the model's size (P7, `mesh_small_context`).** The
+   acceptance run proved the tree works for a small session, and exposed
+   two costs a small model cannot be trusted to avoid: ~1,656 tokens of
+   descriptions (70% of its first prompt), and a `mesh_services` call
+   without `brief` — a ~10 KB answer, half the window, re-paid every
+   step. So the owner names small identities on Settings and the door
+   shapes its answer for them: **dense** descriptions (first sentence,
+   ≤160 chars — 6,657 → 5,147 chars on this door; the schemas stay,
+   because validation is not prose), the facts they must not forget
+   written into the descriptions, and `brief=true` **enforced as the
+   default** when the flag is absent. `brief=false` said out loud still
+   returns the full ~10 KB view: the door shapes defaults, it does not
+   hide capability. The portal's own session is never shaped. The shape
+   is audited (`visible=N dense=0|1 bytes=…`, `brief=auto`) — a law
+   nobody can see drifts.

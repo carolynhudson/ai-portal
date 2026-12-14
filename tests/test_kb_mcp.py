@@ -205,8 +205,10 @@ def test_reindex_backfills_after_the_sidecar_returns(embedder, mem_db, monkeypat
 
 def test_the_door_keeps_its_passive_load_budget():
     """Edge-model law (owner 2026-12-13): this door is the ONE connection
-    a harness wires, and its tools/list rides EVERY model request - local
-    llama.cpp has no prompt cache to amortize it. The whole list stays
+    a harness wires, and its tools/list rides EVERY model request - the
+    KV/prompt cache amortizes the prefill, never the SPACE the schema
+    occupies (the 2026-12-14 acceptance run logged cache reads, so the
+    cost is context space, not just CPU). The whole list stays
     under ~2k tokens; a tool that needs more prose belongs on its own
     door, reached through mesh_call. Measured: audio-mcp ~2,200 tokens,
     forge-mcp ~1,310 - one deluge of those is the whole budget."""

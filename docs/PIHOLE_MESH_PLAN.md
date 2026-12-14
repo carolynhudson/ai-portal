@@ -1259,7 +1259,10 @@ door, not a service registry.
  The owner's constraint is stated plainly: this mesh runs EDGE models,
  some with small windows, so services must be designed inside that
  budget. Measured passive load (the MCP tools/list payload a harness
- pays on EVERY request; local llama.cpp has no prompt cache): halo-kb
+ pays on EVERY request's window -- llama-server's KV/prompt cache
+ amortizes the prefill, as the 2026-12-14 acceptance run showed with
+ cache reads of 2.2-4.4k tokens, and never the SPACE the schema
+ occupies): halo-kb
  ~1,490 tokens, audio-mcp ~2,200, forge-mcp ~1,310, meshd ~710-1,000.
  A harness wired to all five doors pays ~6,700 tokens of pure schema --
  a third of a 20k window -- forever. The answer is the tree: connect ONE
@@ -1320,6 +1323,36 @@ door, not a service registry.
  gets 302). Now `price=true` kicks a background fill (TTL 2.5 h, at most
  10 doors per pass) and an unmeasured snapshot says `measuring now...`
  -- stated, never silent, the same law as a truncation.
+
+ **25u -- the tree, walked by a small model: acceptance + P7 (2026-12-14).**
+ The P4-P6 arc got the test its design was for: a harness wired to ONE
+ door (halo-kb) and ONE token (the owner-issued `halo-harness`,
+ read+write), nothing else -- no stdio KB, no shell, no file edits --
+ running in a window capped at 8,192 tokens. It walked the tree correctly
+ in 5 steps and 4 door calls: 3 nodes, audio-mcp priced 2,199 tokens,
+ `engine_up: true`. The door's shaped cost, and the corrections:
+ (1) the door's tools/list was 1,656 tokens = **20% of the window** and
+ **70% of the first prompt** (2,378 tokens) -- passive load is not a
+ rounding error at this size; (2) the model called `mesh_services`
+ WITHOUT `brief` and took a ~14.6 KB card-body answer, half the window,
+ re-paid on every later step; (3) the trace corrected our own law --
+ llama-server reports prompt-cache READS (2,259-4,434 tokens on the later
+ steps), so the local engine DOES amortize prefill. What it cannot
+ amortize is SPACE: the schema sits in the window on every step. The P5
+ docs said "no prompt cache"; that was wrong and is fixed, and it changes
+ the argument, not the conclusion -- space is scarcer than CPU.
+ P7 lands the response, on owner data (Settings -> `mesh_small_context`,
+ agent slugs): for a flagged identity the door serves DENSE descriptions
+ (first sentence, <=160 chars; this door 6,657 -> 5,147 chars, the
+ schemas intact because validation is not prose), writes the facts a
+ small session must not forget into the descriptions, and ENFORCES
+ `brief=true` as the default when the flag is absent -- measured live:
+ `mesh_services {}` answered 1,988 chars where the same unflagged call
+ took 9,956. Saying `brief=false` out loud still returns the full view:
+ the door shapes DEFAULTS, it never hides capability; the portal's own
+ session is never shaped. The shape is audited -- `visible=11 dense=1
+ bytes=4933`, `tool=mesh_services ok=1 brief=auto` -- because a law
+ nobody can see drifts.
 
 ## §26 -- CAX80 hardening notes (owner 2026-11-17: bounded research, analysis only)
 

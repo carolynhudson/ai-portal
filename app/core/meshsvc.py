@@ -189,8 +189,11 @@ def fetch(name: str, actor: str = "portal") -> dict:
 # mesh_call delivers a target tool's schema on demand, as a result -
 # context paid only by the session doing that job. Measured passive
 # loads: audio-mcp ~2.2k, forge-mcp ~1.3k, meshd ~0.7-1k tokens each:
-# a session wired to every door pays ~6.7k tokens on EVERY request
-# (local llama.cpp has no prompt cache), while the proxy costs ~150.
+# a session wired to every door carries ~6.7k tokens of schema in every
+# request's window. llama-server's KV/prompt cache amortizes the PREFILL
+# (the 2026-12-14 acceptance run logged cache reads of 2.2-4.4k tokens on
+# later steps); what it cannot amortize is SPACE - the schema occupies the
+# window on every step, a fifth of an 8k edge model. The proxy costs ~330.
 #
 # Laws inside the proxy:
 #  * the caller is the PORTAL's identity toward the door (the ONE-token);
@@ -398,8 +401,9 @@ def call(door: str, tool: str, args: dict | None = None,
 # ---------------------------------------------------------------- P6: the price of a door
 
 # The edge-model law made VISIBLE (owner 2026-12-13). A door's tools/list
-# rides EVERY model request -- local llama.cpp has no prompt cache -- so a
-# door's SIZE is a cost every agent pays forever: halo-kb ~1.5k tokens,
+# rides EVERY model request: the KV cache amortizes the prefill, never
+# the SPACE it occupies. So a door's SIZE is a cost every agent pays
+# forever: halo-kb ~1.5k tokens,
 # audio-mcp ~2.2k, forge-mcp ~1.3k, meshd ~0.7-1k. Measuring it and
 # putting the price ON THE ROW lets a small model choose its lane by
 # price, and lets the owner see why the portal door's own list is pinned
@@ -536,9 +540,10 @@ def _passive(node: dict, rows: list[dict], snap: dict | None) -> dict:
         "rows": {str(r.get("id") or "").lower():
                  (snap["doors"].get(_door_url(node, r)) or {}).get("tokens")
                  for r in rows if str(r.get("kind", "")).lower() == "gateway"}},
-        "price_note": "tokens = the door's tools/list, paid on EVERY model "
-                      "request (no prompt cache locally); measure before "
-                      "wiring a small model to a door"}
+        "price_note": "tokens = the door's tools/list, occupying every model "
+                      "request's context (the KV cache amortizes the prefill, "
+                      "never the space); measure before wiring a small model "
+                      "to a door"}
     if not snap["doors"]:
         out["passive"]["state"] = ("measuring now: prices are taken on a "
                                    "background pass, re-ask in a few seconds")
