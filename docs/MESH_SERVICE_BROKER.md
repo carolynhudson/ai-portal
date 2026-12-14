@@ -158,3 +158,19 @@ already implies, made explicit:
    `mesh_service`, `mesh_router_offload`, `lease_release`) demand write
    at the proxy too, and the audit names door/tool/size — never the
    arguments' contents.
+6. **The price of a door is mesh data (P6).** A door's size is a cost
+   every agent pays forever, so it is measured and published:
+   `mesh_services(brief=true, price=true)` adds `passive` per door —
+   the meshd door's tokens and each announced gateway row's. Measured on
+   this mesh 2026-12-13: halo meshd 1,004, halo-kb/portal 1,902,
+   rainbowblock meshd 714, forge-mcp 1,309, audio-mcp 2,199. Laws
+   inside: only RUNNING gateway rows and meshd doors are measured (a
+   stopped door has no schema to pay); the portal door is measured
+   **locally** (`local: true`) — dialing ourselves needs a token we do
+   not hold and its list is in this process; prices are TTL-cached
+   (2.5 h, ≤10 doors per pass) and a `price=true` ask kicks a
+   background fill, so mesh data never depends on a human opening the
+   page; an unmeasured snapshot says `measuring now…`, never silent
+   nulls. `/place` renders the same numbers as `~N tok` on the announced
+   chips. A model that can see prices chooses its lane; that is the
+   edge-model budget, made visible.

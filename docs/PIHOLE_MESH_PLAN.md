@@ -1299,6 +1299,28 @@ door, not a service registry.
  eventually stops holding). Scopes follow status, now pinned and
  verified live against the revoked mesh-verify identity.
 
+ **25t -- P6: the price of a door becomes mesh data (2026-12-13).**
+ The budget measured in P5 is published in P6: `mesh_services(brief,
+ price=true)` adds `passive` per door -- the meshd door's tokens and each
+ announced gateway row's -- and /place renders the same numbers as
+ `~N tok` on the announced chips. Measured on this mesh, live: halo meshd
+ 1,004, halo-kb/portal 1,902, rainbowblock meshd 714, forge-mcp 1,309,
+ audio-mcp 2,199 tokens. A model that can SEE prices chooses its lane;
+ an owner who can see them knows why the portal door's own tools/list is
+ budget-pinned at 7,000 chars.
+ Three laws fell out of probing it. (1) Only RUNNING gateway rows and
+ meshd doors are measured -- a stopped door has no schema to pay, and a
+ price of zero would flatter the mesh. (2) The portal door is measured
+ LOCALLY (`local: true`): it speaks /api/mcp and wants a bearer the mesh
+ ONE-token does not satisfy, so dialing ourselves 404'd -- a service that
+ measures itself over the network when the answer is in the same process
+ is ceremony. (3) Mesh data may not depend on a human opening a page:
+ the first live probe answered every row with null because the only fill
+ trigger was the /place view (which needs a session, so a LAN probe
+ gets 302). Now `price=true` kicks a background fill (TTL 2.5 h, at most
+ 10 doors per pass) and an unmeasured snapshot says `measuring now...`
+ -- stated, never silent, the same law as a truncation.
+
 ## §26 -- CAX80 hardening notes (owner 2026-11-17: bounded research, analysis only)
 
 Owner asked what the gateway (NETGEAR Nighthawk **CAX80**, AX6000 Wi-Fi 6

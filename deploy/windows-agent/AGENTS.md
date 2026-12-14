@@ -56,7 +56,8 @@ remembers what it learned. Start from that memory, and add to it:
    promotion.
 4. **Discover the mesh through the door, not through config.**
    `mesh_services` (with `brief: true` to spare tokens; `node`/`kind`
-   to filter) answers what the mesh runs RIGHT NOW: nodes, service
+   to filter; `price: true` to see what each door's schemas cost per
+   request) answers what the mesh runs RIGHT NOW: nodes, service
    cards, and the registry rows each node announces (id, port, state).
    `mesh_fetch` returns only hub records the owner has allowlisted.
    Need a tool on ANOTHER door? `mesh_call(door, tool)` - the door is a
