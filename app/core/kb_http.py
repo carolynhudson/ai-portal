@@ -38,7 +38,8 @@ from . import agents, config as cfg, db, kb_mcp
 # making, and reindexing is maintenance the portal schedules for itself.
 READ_TOOLS = ("kb_search", "kb_read", "memory_search", "memory_recent",
               "bench_ls", "bench_read", "mesh_services", "mesh_fetch")
-WRITE_TOOLS = READ_TOOLS + ("memory_add", "thread_post")
+# the proxy is an ACT lane: reads enumerate the mesh, writes aim tools at it
+WRITE_TOOLS = READ_TOOLS + ("memory_add", "thread_post", "mesh_call")
 PORTAL_TOOLS = tuple(t["name"] for t in kb_mcp.TOOLS)
 
 _settings_cache = None

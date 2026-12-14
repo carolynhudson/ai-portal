@@ -144,6 +144,30 @@ TOOLS = [
             "required": []},
     },
     {
+        "name": "mesh_call",
+        "description": "Run one tool on ANOTHER mesh door through this single "
+                       "connection - the tree, not the deluge: edge models pay "
+                       "~1.5k tokens for this door, not every door's schemas. "
+                       "mesh_services(brief=true) lists the doors (roots); omit "
+                       "args to receive the target tool's inputSchema as the "
+                       "result, then call again with real args. Results are "
+                       "capped (max_chars, default 6000) to protect small "
+                       "context windows. Node-mutating tools (mesh_lease, "
+                       "mesh_service, mesh_router_offload, lease_release) "
+                       "require write scope; the portal's scopes always apply.",
+        "inputSchema": {"type": "object", "properties": {
+            "door": {"type": "string",
+                     "description": "target node name, e.g. rainbowblock"},
+            "tool": {"type": "string",
+                     "description": "the target door's tool name"},
+            "args": {"type": "object",
+                     "description": "the target tool's arguments; omit to "
+                                     "receive its schema"},
+            "max_chars": {"type": "integer",
+                          "description": "result cap, default 6000, max 20000"}},
+            "required": ["door", "tool"]},
+    },
+    {
         "name": "mesh_fetch",
         "description": "Retrieve one hub record by name — only records the portal "
                        "owner has allowlisted (mesh_services reports the list). "
@@ -286,12 +310,18 @@ def call_tool(name: str, args: dict, actor: str = "portal") -> dict:
                            "portal owner promotes them (Workroom page). Searches find "
                            "it meanwhile, flagged with its status.")
         return _result(row)
-    if name in ("mesh_services", "mesh_fetch"):
+    if name in ("mesh_services", "mesh_fetch", "mesh_call"):
         from . import meshsvc  # lazy: mesh deps stay off the stdio server's import path
         if name == "mesh_services":
             return _result(meshsvc.services(
                 actor=actor, brief=bool(args.get("brief")),
                 node=str(args.get("node") or ""), kind=str(args.get("kind") or "")))
+        if name == "mesh_call":
+            a = args.get("args")
+            return _result(meshsvc.call(
+                str(args.get("door") or ""), str(args.get("tool") or ""),
+                args=a if isinstance(a, dict) else None,
+                max_chars=int(args.get("max_chars") or 6000), actor=actor))
         return _result(meshsvc.fetch(str(args.get("name") or ""), actor=actor))
     raise LookupError(f"unknown tool: {name}")
 

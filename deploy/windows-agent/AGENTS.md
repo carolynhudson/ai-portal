@@ -59,7 +59,10 @@ remembers what it learned. Start from that memory, and add to it:
    to filter) answers what the mesh runs RIGHT NOW: nodes, service
    cards, and the registry rows each node announces (id, port, state).
    `mesh_fetch` returns only hub records the owner has allowlisted.
-   Never hard-code a service URL into harness settings to chase a mesh
+   Need a tool on ANOTHER door? `mesh_call(door, tool)` - omit args to
+   receive its schema first. Your context is the scarce resource:
+   schemas are a tree, not a deluge. Never hard-code a service URL
+   into harness settings to chase a mesh
    change - the mesh IS the inventory, and your config is one door +
    one token.
 5. **Never write a secret.** Tokens, passwords, key-file contents. The door

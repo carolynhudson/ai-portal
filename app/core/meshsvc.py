@@ -32,9 +32,12 @@ not mandatory.
 """
 from __future__ import annotations
 
+import json
 import time
 
-from . import db, meshhub, meshplace
+import httpx
+
+from . import agents, db, meshhub, meshplace, meshstatus
 
 RECORD_PREFIX = "agent-token-"
 
@@ -168,6 +171,141 @@ def fetch(name: str, actor: str = "portal") -> dict:
         return {"error": f"meshhub: {str(e)[:200]}"}
     db.event(actor, "mesh.fetch", f"name={name} size={len(value)}")
     return {"name": name, "value": value}
+
+
+# ---------------------------------------------------------------- P5: the proxy
+
+# The edge-model law (owner 2026-12-13): limited context is the scarce
+# resource, so tool schemas are a TREE, not a deluge. A harness connects
+# to ONE door (halo-kb, ~1.5k tokens of schema) and reaches every other
+# door's tools THROUGH it: mesh_services(brief) is the root listing, and
+# mesh_call delivers a target tool's schema on demand, as a result -
+# context paid only by the session doing that job. Measured passive
+# loads: audio-mcp ~2.2k, forge-mcp ~1.3k, meshd ~0.7-1k tokens each:
+# a session wired to every door pays ~6.7k tokens on EVERY request
+# (local llama.cpp has no prompt cache), while the proxy costs ~150.
+#
+# Laws inside the proxy:
+#  * the caller is the PORTAL's identity toward the door (the ONE-token);
+#    the agent's own portal scopes decide what may be aimed: meshd
+#    control tools (leases, service control, offload) need write scope,
+#    and mesh_call itself is a write-scope door tool (reads enumerate,
+#    writes act);
+#  * results are CAPPED (max_chars, default 6000, hard ceiling 20k):
+#    a big node answer must never blow a 3B model's window - the
+#    truncation is stated, never silent;
+#  * the audit names door, tool, size - never the arguments' contents.
+
+CONTROL_CALLS = {"mesh_lease", "lease_release", "mesh_service",
+                 "mesh_router_offload"}  # node-mutating: write scope only
+MAX_RESULT = 20_000
+
+
+def _agent_scopes(actor: str) -> list[str]:
+    if actor == "portal":
+        return ["read", "write"]
+    if not actor.startswith("agent:"):
+        return []
+    for a in agents.list_agents():
+        if a["name"] == actor.split(":", 1)[1]:
+            return list(a.get("scopes") or [])
+    return []
+
+
+def door_tools(url: str) -> list[dict]:
+    """The door's tool list (the same MCP flow as meshplace.mcp_tool,
+    for tools/list): discovery for the proxy's schema-on-result."""
+    tok, _ = meshstatus._token()
+    h = {"Authorization": f"Bearer {tok}", "Content-Type": "application/json",
+         "Accept": "application/json, text/event-stream"}
+    with httpx.Client(base_url=url, timeout=12.0) as c:
+        r = c.post("/mcp", headers=h, json={
+            "jsonrpc": "2.0", "id": 1, "method": "initialize",
+            "params": {"protocolVersion": "2025-03-26", "capabilities": {},
+                       "clientInfo": {"name": "aipp-proxy", "version": "1"}}})
+        r.raise_for_status()
+        sid = r.headers.get("mcp-session-id")
+        hh = dict(h)
+        if sid:
+            hh["mcp-session-id"] = sid
+        c.post("/mcp", headers=hh,
+               json={"jsonrpc": "2.0", "method": "notifications/initialized"})
+        r = c.post("/mcp", headers=hh,
+                   json={"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
+        r.raise_for_status()
+        d = meshplace._parse(r)
+        return (d or {}).get("result", {}).get("tools", [])
+
+
+def call(door: str, tool: str, args: dict | None = None,
+         max_chars: int = 6000, actor: str = "portal") -> dict:
+    """mesh_call: run ONE tool on ANOTHER meshd/MCP door through this
+    connection. Args omitted (or missing a required field) returns the
+    target tool's inputSchema as the result - schemas enter context only
+    for the session that uses them."""
+    door = (door or "").strip().lower()
+    tool = (tool or "").strip().lower()
+    args = args if isinstance(args, dict) else {}
+    cap = max(200, min(int(max_chars or 6000), MAX_RESULT))
+    known = [n for n in (d.get("node") for d in meshplace.bundle().get("nodes", []))
+             if n]
+    node = next((d for d in meshplace.bundle().get("nodes", [])
+                 if str(d.get("node", "")).lower() == door), None) \
+        or next((d for d in meshplace.bundle().get("nodes", [])
+                 if str(d.get("node", "")).lower().startswith(door)), None)
+    if node is None:
+        return {"ok": False,
+                "error": (f"no mesh door {door!r}; the roots are: "
+                          + (", ".join(known) if known else "(no doors up)")),
+                "hint": "mesh_services(brief=true) lists doors, kinds and rows"}
+    if not node.get("ok"):
+        return {"ok": False, "door": door,
+                "error": f"door degraded: {node.get('error', 'unknown reason')}"}
+    url = node["url"]
+    scopes = _agent_scopes(actor)
+    if tool in CONTROL_CALLS and "write" not in scopes:
+        db.event(actor, "mesh.call.denied", f"door={door} tool={tool} scope")
+        return {"ok": False, "door": door, "tool": tool,
+                "error": ("node-mutating tools (lease, service control, offload) "
+                          "need a write-scoped identity; ask the portal owner "
+                          "for a re-issue with write, read scopes enumerate only")}
+    try:
+        tools = door_tools(url)
+    except Exception as e:  # noqa: BLE001 -- the lane names its own truth
+        return {"ok": False, "door": door,
+                "error": f"door tools/list failed: {type(e).__name__}"}
+    target = next((t for t in tools if str(t.get("name", "")).lower() == tool), None)
+    if target is None:
+        return {"ok": False, "door": door, "tool": tool,
+                "error": f"no tool {tool!r} on door {door}",
+                "tools_on_this_door": [t.get("name") for t in tools],
+                "hint": "mesh_services shows the doors; this lists one door's tools"}
+    schema = target.get("inputSchema") or {}
+    required = [r for r in (schema.get("required") or []) if isinstance(r, str)]
+    if not args and required:
+        # schema-on-result: the tree's lazy branch, priced in context only
+        # for the caller that asked
+        return {"ok": False, "state": "schema", "door": door, "tool": tool,
+                "description": target.get("description", ""),
+                "inputSchema": schema,
+                "hint": f"call mesh_call(door={door!r}, tool={tool!r}, args={{...}}) "
+                        f"with the required fields: {', '.join(required)}"}
+    tok, _ = meshstatus._token()
+    try:
+        out = meshplace.mcp_tool(url, tool, args, tok)
+    except Exception as e:  # noqa: BLE001
+        db.event(actor, "mesh.call.fail", f"door={door} tool={tool}")
+        return {"ok": False, "door": door, "tool": tool,
+                "error": f"door call failed: {type(e).__name__}"}
+    body = json.dumps(out, default=str, ensure_ascii=False)
+    truncated = len(body) > cap
+    db.event(actor, "mesh.call", f"door={door} tool={tool} bytes={len(body)}")
+    return {"ok": True, "door": door, "tool": tool,
+            "result": (body[:cap] + "…[truncated: re-call with a narrower "
+                       "request]" if truncated else out),
+            "truncated": truncated,
+            "note": "the proxy preserves door and portal scopes; results are "
+                    f"capped at {cap} chars so a small model's window stays safe"}
 
 
 def deliver(name: str, token: str, node: str, actor: str = "portal") -> dict:

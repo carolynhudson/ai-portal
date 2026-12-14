@@ -131,3 +131,19 @@ already implies, made explicit:
    halo (announced, never a credential), so a harness can DISCOVER the
    door from any node it can reach — the bootstrap is one URL + one
    token, and everything behind it is data.
+5. **Tool schemas are a tree, not a deluge (P5, `mesh_call`).** Edge
+   models make passive load the scarce resource: every connected MCP
+   server's `tools/list` rides EVERY request, and local llama.cpp has
+   no prompt cache to amortize it. Measured 2026-12-13: halo-kb ~1,490
+   tokens; audio-mcp ~2,200; forge-mcp ~1,310; meshd ~710–1,000. A
+   harness wired to every door pays ~6,700 tokens of pure schema on
+   every call — a third of a 20k-context edge model's window. So:
+   connect ONE door; `mesh_services(brief)` lists the roots (~2 KB);
+   `mesh_call(door, tool)` reaches through — args omitted returns the
+   target's schema as a result, and results are capped (`max_chars`,
+   default 6000, ceiling 20k) with truncation stated, never silent.
+   Scopes ride through: `mesh_call` is a write-scope tool (reads
+   enumerate, writes act), node-mutating tools (`mesh_lease`,
+   `mesh_service`, `mesh_router_offload`, `lease_release`) demand write
+   at the proxy too, and the audit names door/tool/size — never the
+   arguments' contents.

@@ -25,7 +25,8 @@ import threading
 
 import pytest
 
-from app.core import agents, db, kb_http, meshhub, meshplace, meshsvc, portalsettings
+from app.core import (agents, db, kb_http, meshhub, meshplace, meshstatus,
+                      meshsvc, portalsettings)
 
 
 @pytest.fixture()
@@ -305,3 +306,89 @@ def test_a_plain_issue_carries_no_delivery_block(mesh_routes):
     r = c.post("/api/settings/agents/issue",
                json={"name": "plain", "scopes": "read", "confirm": True})
     assert r.status_code == 200 and "delivery" not in r.json()
+
+
+# ---------------------------------------------------------------- P5: the proxy
+
+def _proxy_mesh(monkeypatch):
+    """One fake door, one fake token: the proxy's plumbing with no live mesh."""
+    monkeypatch.setattr(meshplace, "bundle", lambda force=False: {"nodes": [
+        {"ok": True, "node": "rainbowblock", "url": "http://rb:8092",
+         "cards": [], "services": []}]})
+    monkeypatch.setattr(meshstatus, "_token", lambda: ("TOK", "hub"))
+    calls: list = []
+
+    def fake_tools(url):
+        return [{"name": "mesh_status", "description": "d",
+                 "inputSchema": {"type": "object", "properties": {}}},
+                {"name": "audio_render", "description": "render",
+                 "inputSchema": {"type": "object",
+                                 "properties": {"prompt": {"type": "string"}},
+                                 "required": ["prompt"]}},
+                {"name": "mesh_lease", "description": "lease",
+                 "inputSchema": {"type": "object", "properties": {}}}]
+
+    def fake_mcp(url, tool, args, tok):
+        calls.append((url, tool, args))
+        return {"ok": True, "echo": args, "big": "x" * 9000}
+    monkeypatch.setattr(meshsvc, "door_tools", fake_tools)
+    monkeypatch.setattr(meshplace, "mcp_tool", fake_mcp)
+    return calls
+
+
+def test_mesh_call_unknown_door_names_the_roots(mesh_db, monkeypatch):
+    _proxy_mesh(monkeypatch)
+    out = meshsvc.call("nonexistent", "x", actor="portal")
+    assert not out["ok"] and "rainbowblock" in out["error"]
+    assert "mesh_services" in out["hint"], "the answer teaches the root listing"
+
+
+def test_mesh_call_schema_on_result_and_unknown_tool(mesh_db, monkeypatch):
+    _proxy_mesh(monkeypatch)
+    s = meshsvc.call("rainbowblock", "audio_render", actor="portal")
+    assert s["ok"] is False and s["state"] == "schema", "args omitted -> schema"
+    assert s["inputSchema"]["required"] == ["prompt"]
+    bad = meshsvc.call("rainbowblock", "nope", args={}, actor="portal")
+    assert "audio_render" in bad["tools_on_this_door"]
+
+
+def test_mesh_call_forwards_caps_and_audits_size_not_contents(mesh_db, monkeypatch):
+    calls = _proxy_mesh(monkeypatch)
+    out = meshsvc.call("rainbowblock", "audio_render",
+                       args={"prompt": "a secret jingle"}, actor="portal",
+                       max_chars=500)
+    assert out["ok"] and out["truncated"] and len(out["result"]) < 700
+    assert calls == [("http://rb:8092", "audio_render", {"prompt": "a secret jingle"})]
+    evs = events_of(mesh_db)
+    call_ev = [d for k, d in evs if k == "mesh.call"]
+    assert call_ev and "audio_render" in call_ev[0]
+    assert all("secret jingle" not in d for _, d in evs), "audit: door/tool/size, never contents"
+
+
+def test_mesh_call_control_tools_need_write_scope(mesh_db, monkeypatch):
+    _proxy_mesh(monkeypatch)
+    _, tok = agents.issue("proxy-read", scopes=("read",))
+    ro = meshsvc.call("rainbowblock", "mesh_lease", args={},
+                      actor=f"agent:{'proxy-read'}")
+    assert not ro["ok"] and "write" in ro["error"]
+    assert any(k == "mesh.call.denied" for k, _ in events_of(mesh_db))
+    agents.issue("proxy-write", scopes=("read", "write"))
+    ok = meshsvc.call("rainbowblock", "mesh_lease", args={},
+                      actor="agent:proxy-write")
+    assert ok["ok"], "write scope may aim control tools at the door"
+
+
+def test_mesh_call_is_a_write_scope_door_tool(mesh_db):
+    """Read tokens enumerate; the proxy is an ACT lane - the tools/list
+    scope law keeps mesh_call off read identities."""
+    from types import SimpleNamespace
+    _, tok = agents.issue("proxy-scope", scopes=("read",))
+    req = SimpleNamespace(headers={"authorization": f"Bearer {tok}"}, cookies={})
+    actor, allowed = kb_http._identity(req)
+    assert actor == "agent:proxy-scope"
+    assert "mesh_services" in allowed and "mesh_call" not in allowed, \
+        "reads enumerate; writes aim tools at the mesh"
+    _, tok2 = agents.issue("proxy-full", scopes=("read", "write"))
+    req2 = SimpleNamespace(headers={"authorization": f"Bearer {tok2}"}, cookies={})
+    _, allowed2 = kb_http._identity(req2)
+    assert "mesh_call" in allowed2
