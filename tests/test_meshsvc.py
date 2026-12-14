@@ -485,3 +485,16 @@ def test_mesh_call_pairs_a_door_refusal_with_its_schema(mesh_db, monkeypatch):
     assert out["inputSchema"]["required"] == ["prompt"], "and the fix, in the same answer"
     assert out["door"] == "rainbowblock/audio-mcp:8097"
     assert any(k == "mesh.call.rejected" for k, _ in events_of(mesh_db))
+
+
+def test_a_revoked_identity_has_no_scopes_at_the_proxy(mesh_db, monkeypatch):
+    """The door's _identity is the first gate; the proxy's scope read is
+    the second - and scopes follow status, so a revoked token can never
+    aim a control tool even if it reaches dispatch."""
+    _proxy_mesh(monkeypatch)
+    agents.issue("proxy-revoke", scopes=("read", "write"))
+    assert meshsvc._agent_scopes("agent:proxy-revoke") == ["read", "write"]
+    agents.revoke("proxy-revoke")
+    assert meshsvc._agent_scopes("agent:proxy-revoke") == []
+    out = meshsvc.call("rainbowblock", "mesh_lease", args={}, actor="agent:proxy-revoke")
+    assert not out["ok"] and "write" in out["error"]

@@ -209,7 +209,9 @@ def _agent_scopes(actor: str) -> list[str]:
         return []
     for a in agents.list_agents():
         if a["name"] == actor.split(":", 1)[1]:
-            return list(a.get("scopes") or [])
+            # A revoked identity has NO scopes - the door's _identity is the
+            # first gate, this is the second: scopes follow status, always.
+            return list(a.get("scopes") or []) if a.get("status") == agents.ACTIVE else []
     return []
 
 
