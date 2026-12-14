@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "node": "rainbowblock",
-  "updated": "2026-11-16",
+  "updated": "2026-12-14",
   "token_file": "C:\\forge\\llama\\subagent_key.txt",
   "laws": {
     "personal_pc": "idle services return RAM/VRAM to the user; nothing busywheels when idle",
@@ -38,6 +38,21 @@
       "idle": { "policy": "stateless; runs the supervisor loop (supervisor.json)" },
       "config": "C:\\forge\\kit\\supervisor.json",
       "logs": "C:\\forge\\logs\\forge-mcp-*.log",
+      "status": "enabled"
+    },
+    {
+      "id": "audio-mcp",
+      "display": "audio-forge MCP door (stable-audio-3 renders + deterministic DSP edit lane, python app)",
+      "kind": "gateway",
+      "launcher": "C:\\forge\\kit\\start_audio_mcp.ps1",
+      "task": "ai-forge-audio-mcp",
+      "port": 8097,
+      "bind": "0.0.0.0",
+      "auth": "none; firewall gates to portal IP 192.168.1.228",
+      "health": "GET http://127.0.0.1:8097/health (tools, VRAM MiB, lease, ops count, contract, ladder)",
+      "idle": { "policy": "no VRAM when idle: renders take the RENDER_LOCK, yield on a mesh lease (mesh_leases.json) and POST /free to ComfyUI after audio_idle_s with an empty queue; the 50-op edit/analysis surface is CPU-only and never touches the GPU. mesh_service stop mid-render kills that render" },
+      "config": "C:\\forge\\kit\\audio_mcp.json",
+      "logs": "C:\\forge\\logs\\audio_mcp.log + audio_mcp.err.log",
       "status": "enabled"
     },
     {

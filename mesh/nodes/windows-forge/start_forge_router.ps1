@@ -50,24 +50,40 @@ if (-not (Test-Path $KeyFile)) {
 # on halo). Failure-tolerant: the file fallback below covers a failed heal.
 try { & "$PSScriptRoot\mesh_selfheal.ps1" } catch { Write-Host "selfheal skipped: $($_.Exception.Message)" }
 
-# ONE-TOKEN LAW, hub-first (mesh enrollment 2026-11-15, bench #24/#25): if the
-# mesh hub grants subagent-key to this node, meshctl fetches it (age decrypt is
-# client-side) and the key FILE is retired: the token is materialized per-boot
-# under %USERPROFILE%\.mesh (user-private ACL) for --api-key-file. Grant not
-# shared yet (403) / meshctl absent -> file fallback, token never printed.
+# CANONICAL KEY LAW (portal llamakey.py, /mesh audit, 2026-12-13): the mesh-
+# canonical router key is the hub record llama-api-key - the /mesh page probes
+# every mesh router with THAT, and "guarded" = 200 with-key / 401 no-key. The
+# node is brought into that law: fetch llama-api-key hub-first and materialize
+# it per-boot (user-private ACL) for --api-key-file, never printed.
+# ONE-TOKEN LAW FALLBACK (mesh enrollment 2026-11-15, bench #24/#25): if the
+# canonical record is not grantable to this node, fall back to subagent-key
+# (hub-first, then file) - the router runs guarded either way; /mesh says
+# "guarded, key mismatch" while the node sits on the older token, which is
+# the audit naming the drift, not a fault. meshd's door lane keeps
+# subagent-key (meshstatus authenticates doors with that; the keys are
+# deliberately per-surface, both hub-canonical).
 $TokenFile = $KeyFile
 $meshctl = Join-Path $Root "etc\mesh\meshctl.exe"
 if (Test-Path $meshctl) {
     $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
-    $hubKey = (& $meshctl get subagent-key 2>$null | Out-String).Trim()
-    $rc = $LASTEXITCODE
+    $canonKey = (& $meshctl get llama-api-key 2>$null | Out-String).Trim()
+    $hubKey = ""
+    if ($canonKey.Length -lt 16) {
+        $hubKey = (& $meshctl get subagent-key 2>$null | Out-String).Trim()
+    }
     $ErrorActionPreference = $prev
-    if ($rc -eq 0 -and $hubKey -and $hubKey.Length -ge 16) {
+    $fetched = $canonKey
+    $label = "llama-api-key, the mesh-canonical router key"
+    if ($fetched.Length -lt 16) {
+        $fetched = $hubKey
+        $label = "subagent-key from mesh hub (one-token law, pre-canonical)"
+    }
+    if ($fetched.Length -ge 16) {
         $TokenFile = Join-Path $env:USERPROFILE ".mesh\router_api_key"
-        Set-Content -Path $TokenFile -Value $hubKey -Encoding ASCII -NoNewline
-        Write-Output "token: hub (subagent-key from mesh hub)"
+        Set-Content -Path $TokenFile -Value $fetched -Encoding ASCII -NoNewline
+        Write-Output ("token: hub (" + $label + ")")
     } else {
-        Write-Output "token: file fallback (hub grant pending)"
+        Write-Output "token: file fallback (hub grants not grantable)"
     }
 }
 $stamp = Get-Date -Format "yyyyMMdd-HHmmss"

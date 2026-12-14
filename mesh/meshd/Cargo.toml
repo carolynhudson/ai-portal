@@ -19,3 +19,10 @@ tokio = { version = "1.54.1", features = ["full"] }
 tower-http = { version = "0.7.1", features = ["trace"] }
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+
+# The box workspace carried this profile (kit-era law): thin LTO + strip keeps
+# the deployed exe small. Measured 2026-12-14: profile-less build shipped
+# 11,950,592 B vs 11,718,656 B with it.
+[profile.release]
+lto = "thin"
+strip = true
