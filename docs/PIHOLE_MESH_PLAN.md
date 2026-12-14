@@ -1255,6 +1255,50 @@ node, port required); nodes announce services, the portal enumerates
 doors, and the forge's ComfyUI URL is named for what it is -- the seed
 door, not a service registry.
 
+ **25s -- P5/P5b: tool schemas are a tree, not a deluge (2026-12-13).**
+ The owner's constraint is stated plainly: this mesh runs EDGE models,
+ some with small windows, so services must be designed inside that
+ budget. Measured passive load (the MCP tools/list payload a harness
+ pays on EVERY request; local llama.cpp has no prompt cache): halo-kb
+ ~1,490 tokens, audio-mcp ~2,200, forge-mcp ~1,310, meshd ~710-1,000.
+ A harness wired to all five doors pays ~6,700 tokens of pure schema --
+ a third of a 20k window -- forever. The answer is the tree: connect ONE
+ door (halo-kb), `mesh_services(brief=true)` lists the roots (~2 KB),
+ and `mesh_call(door, tool, args?, max_chars?)` reaches through it.
+ Args omitted -> the target's inputSchema arrives AS A RESULT, so a
+ schema enters context only for the session doing that job; results are
+ capped (default 6,000, ceiling 20,000) with truncation stated, never
+ silent; `mesh_call` is a write-scope door tool (reads enumerate, writes
+ act) and node-mutating tools (mesh_lease, lease_release, mesh_service,
+ mesh_router_offload) demand write at the proxy too; the audit names
+ door/tool/size, never argument contents.
+ P5b made the tree have branches, from a live probe that found the
+ gateway rows visible in the roots listing but UNREACHABLE: a door is a
+ node (its meshd door), an ANNOUNCED ROW (rainbowblock/audio-mcp -> its
+ port) or node:<port>. The HOST always comes from the mesh's own
+ announcement -- a spec names a row, it can never smuggle in a host,
+ and an unannounced port is refused by name (the URL law, again). A row
+ not observed running answers with its state plus the start lane named
+ (mesh_service, write scope). And a door that answers a bad call in
+ PROSE ("ValueError: audio_generate needs a prompt, or layers",
+ isError) no longer costs the caller a JSONDecodeError: the shared lane
+ keeps the words as data and the proxy returns them WITH the schema, so
+ the fix arrives with the complaint in one round trip.
+ Two laws for the ledger. First, the budget is enforceable code, not a
+ wish: the portal door's whole tools/list is pinned under 7,000 chars
+ (~2k tokens) -- mesh_call costs ~330 and buys the whole mesh, while
+ audio-mcp alone is ~2,200. Second, METHOD: mocked pins cannot see the
+ live lane, and four real bugs appeared only under live probing -- the
+ row URL put /mcp in the base (mcp_tool appends it, so it would post
+ /mcp/mcp); meshd sends `observed` as a DICT {state, port_open, drift},
+ so every RUNNING row was refused as stopped; an import rewrite dropped
+ httpx, so running rows died NameError; and the proxy's scope read
+ matched agents by NAME only, so a revoked row's old scopes would have
+ satisfied the control gate (the door's _identity is the first gate, so
+ not live-exploitable -- but a second gate that ignores status
+ eventually stops holding). Scopes follow status, now pinned and
+ verified live against the revoked mesh-verify identity.
+
 ## §26 -- CAX80 hardening notes (owner 2026-11-17: bounded research, analysis only)
 
 Owner asked what the gateway (NETGEAR Nighthawk **CAX80**, AX6000 Wi-Fi 6
