@@ -1354,6 +1354,33 @@ door, not a service registry.
  bytes=4933`, `tool=mesh_services ok=1 brief=auto` -- because a law
  nobody can see drifts.
 
+ **25v -- the harness lane drives: RainbowBlock remote update + backflow law (2026-12-14).**
+ The box's remote-update options were measured, not imagined. :24096 is
+ LAN-bound with the firewall allowing the portal box only; the box now runs
+ **opencode 2.5.1, which ENFORCES Basic auth** on /api/* (401 without the
+ stable token, 200 with) -- the 2026-11-12 "enforces NO auth" law is
+ obsolete (memory #422) and the launcher's stable-credential bet paid.
+ Non-/api GETs serve the SPA index (200, 10,152 B, no data), so health =
+ GET /api/info (Basic). Lane (a) was then DRIVEN end-to-end: a forge-ops
+ session created over POST /api/session + /prompt with a session-scoped
+ permission grant, computing on halo's resident brain -- 79 events, 35.7k
+ prompt tokens, 613k cache reads (the amortize law, witnessed). The kit
+ sync (b96a667, a 120 KB sha256-pinned git-archive staged on a temporary
+ LAN server) landed 73 files; the box built meshd 0.3.2 -> 0.3.6 from
+ source and swapped it (healthz state=safe, 8,755 MiB free VRAM);
+ verify_forge 18/18; the harness lane answered 200-keyed / 401-bare.
+ The round's law is BACKFLOW (memory #423): the box's kit is its own git
+ repo (HEAD b9aa402) and box agents harden scripts in place, so the
+ portal's kit tree was behind on three files -- retire_prose.ps1 (the
+ lying gate that held ~10 GiB VRAM and starved every GPU lease),
+ start_forge_router.ps1 (canonical key law, kit commit b9aa402),
+ README.md (the Version-control section). The box agent diffed BEFORE
+ copying, kept the newer live files, and shipped their content in its
+ report; portal commit 21df6d4 pulls them home and fixes the flaws the
+ report surfaced (make_pair_code.ps1 password_file resolution, the kit
+ registry's missing audio-mcp row, meshd [profile.release]). A kit sync
+ is a two-way transaction, or it is a regression with a checksum.
+
 ## §26 -- CAX80 hardening notes (owner 2026-11-17: bounded research, analysis only)
 
 Owner asked what the gateway (NETGEAR Nighthawk **CAX80**, AX6000 Wi-Fi 6
