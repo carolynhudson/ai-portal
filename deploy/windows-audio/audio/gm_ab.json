@@ -488,7 +488,7 @@
    "id": "missile_cast",
    "kind": "spell",
    "title": "magic missile cast (loudness worklist, single take)",
-   "prompt": "a magic missile being cast, an electric crackle burst over a deep woody thump, sparks flying, a tight burst of static discharge, loud and forward, short, close, fantasy",
+   "prompt": "a magic missile being cast, an electric crackle burst with a sharp wooden knock, sparks flying, a crisp whip crack, loud and forward, short, close, fantasy",
    "seconds": 0.9,
    "room": "lab",
    "note": "The set's loudest loudness purchase: 26.69 dB of peak+crest to reach its -16 rung (run #6), which is the lane's own definition of a render that is too quiet. The prompt is rewritten to ask for FORWARD energy ('loud and forward', 'dense burst') because the lane's gain cap is the anti-crackle law: the only legal way to buy 26 dB is a louder generation. Shipped colour: centroid 687 Hz, cpp 5.92, rt60 0.90 s. P0.3e (run #1, 2026-12-10): the colour law is the ACCEPTED sibling (centroid 686.7 Hz, upper 0.0702 of 1500-4000 Hz, lowmid 0.1836 - measured by audio\\characterize.py into accepted_corpus.json) times [1/4, 4] on the window and times 0.6 on the floor. Run #1 failed 62 of 96 candidates, and 23 band floors plus 42 centroid windows were laws the owner's own accepted files do not meet; the same prompt on the same arm moved the centroid by a factor of 10 across seeds, so the hard law is wide and the A/B ranking cost does the fine colour work.",
@@ -559,7 +559,7 @@
    "id": "amb_forest",
    "kind": "ambient",
    "title": "night forest loop: panned wind beds plus events at random intervals",
-   "prompt": "night forest outdoors: wind moving through heavy leafy branches with slow swells, many leaves rustling, the low woody body of the trees, with an occasional bird call at random intervals, natural, steady, no insects",
+   "prompt": "night forest outdoors: wind moving through heavy leafy branches in slow steady waves, the swell rising and falling slowly, many leaves rustling, the low woody creak of the trees, an occasional bird call far off, natural, steady, no insects",
    "seconds": 16.0,
    "room": "forest",
    "note": "amb_forest 'sounds too much like a cicada invasion ... should be more of a light wind flowing through tree branches and only an occasional bird or other animal noise played at random intervals'. THE RECIPE: two wind beds, panned hard, so the bed has width and no single seam, and the bird/leaf events placed on the CLOSED loop with wrap_s (a call running off the end re-enters at the head, so the loop has no hole) at random offsets drawn from a generator seeded by the row's seed (random to the ear, reproducible in the evidence). THE LAWS, cut on the shipped row (temp/probe6.py: 0.966 of the energy in 1500-4000 Hz, flatness 0.0019, centroid 2325): upper band ceiling 0.55 (the cicada invasion as a number), a lowmid floor of 0.03 and a high floor of 0.01 so the bed has body AND air instead of a single scream band, flatness_min 0.005 (0.0019 is a pure tone, and wind through leaves is noise-like), centroid 200-3000. Event gains are the audibility arithmetic: bird -3 dB (rise ~1.76 dB) and rustle -5 dB (rise ~1.19 dB) against the row's 1.0 dB floor, so 'occasional' is audible without becoming an event the loop gate calls a defect. MEASURED ON THE FIRST ARM-A SMOKE (2026-12-09): the three birds rose 1.26/1.79/2.16 dB at -3 dB and the two rustles 1.22/0.91 at -5 dB, so the audibility floor is PER TAKE (bird keeps the row's 1.0 dB, rustle 0.6 - texture is not judged by the event's law), and wind_b's prompt was rewritten after its take measured flatness 0.00002: one note at 471-495 Hz and -133.70 dB above 4 kHz, a drone where the leaves should be. P0.3e (run #1, 2026-12-10): the colour law is the ACCEPTED sibling (centroid 2325.3 Hz, upper 0.9661 of 1500-4000 Hz, lowmid 0.0088 - measured by audio\\characterize.py into accepted_corpus.json) times [1/4, 4] on the window and times 0.3 on the floor. Run #1 failed 62 of 96 candidates, and 23 band floors plus 42 centroid windows were laws the owner's own accepted files do not meet; the same prompt on the same arm moved the centroid by a factor of 10 across seeds, so the hard law is wide and the A/B ranking cost does the fine colour work. P0.3e: loop_period_s 6.0 (run #1's spec validation printed the g_law problem 'amb_forest loop_period_s: loop rows need a stated loop_period_s'); loop_crop_ceiling 9.0 so the crop stays inside the bed and the loop length law is measured against the period, not the raw; layer_ref_ceiling_dbfs -0.9 because the wind takes carry a 15.1 dB crest and at -3.0 the reference stopped 1.15 dB short of -30 LUFS, which fired the one-reference spread gate (replay of run #1's raws, arm C).",
@@ -583,7 +583,7 @@
    "layers": [
     {
      "name": "wind_a",
-     "prompt": "wind moving steadily through heavy tree branches, a continuous leafy rustle of many leaves with slow swells, the low woody body of a tree in wind, evenly from second to second, natural, no insects, no crickets, no birds",
+     "prompt": "wind moving through heavy tree branches in slow steady waves, the swell rising and falling slowly over seconds, the low woody creak of a tree in wind, a continuous leafy rustle, natural, no insects, no crickets, no birds",
      "note": "a BED take: onset=False, because aligning a bed on its first onset cuts its head and the period law then closes on a clip the ear hears as shortened",
      "onset": false,
      "seconds": 16.0,
@@ -595,7 +595,7 @@
     },
     {
      "name": "wind_b",
-     "prompt": "a second layer of wind high in the leaves, an airy swish of many separate leaves with slow swells, fine leaf texture shimmering and settling, steady, even, no insects, no birds, no gusts, no humming, no tone",
+     "prompt": "a second layer of wind high in the leaves, an airy swish of many separate leaves in slow steady waves, the swell rising and falling slowly, fine leaf texture shimmering and settling, steady, even, no insects, no birds, no gusts, no humming, no tone",
      "note": "the second bed, panned opposite and 1.5 dB under: two takes of 'the same thing' sum to +6.02 dB, so the recipe's gains are the headroom law. The prompt now names MANY SEPARATE LEAVES and broadband texture and bans humming: the arm-A take of the old prompt (2026-12-09, probe8.py) measured flatness 0.00002 with its peaks at 471-495 Hz and -133.70 dB above 4 kHz - the model sang one note instead of moving leaves, so half the bed was a drone",
      "onset": false,
      "seconds": 16.0,
@@ -737,7 +737,7 @@
     },
     {
      "name": "murmur_c",
-     "prompt": "a third layer of tavern talk and laughter, a full room of indiscernible conversation at many pitches, steady texture, no focal event",
+     "prompt": "a third layer of tavern room noise, mugs clinking on a wooden bar, distant laughter bursts, many voices at many pitches, all words indiscernible, steady texture, no focal event, no melody",
      "note": "the third 'different vocalization', 9 m out and 2 dB under: three layers is what 'layered with different vocalizations' means as a mix",
      "onset": false,
      "seconds": 14.0,
