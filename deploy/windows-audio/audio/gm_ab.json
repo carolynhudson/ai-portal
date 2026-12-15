@@ -340,17 +340,17 @@
       {
        "op": "shelf_high",
        "params": {
-        "fc": 4000.0,
+        "fc": 2000.0,
         "gain_db": 12.0
        }
       }
      ],
-     "note": " shelf_high +12 dB at 4000 Hz: the measured price of the 'sharp' ask (probe15 on run #1's raw take: this is how brightness is bought - a shelf on the take that carries it, never a mix-level floor)."
+     "note": " shelf_high +12 dB at 2000 Hz (was 4000): P1 (2026-12-15, 0-GPU 2D sweep at seed 21003, probe2.py) - the band gate measures 1500-4000 Hz, fc 4000 boosted ABOVE it (upper 0.0025 vs floor 0.0083); clang alone maxes at 0.0052 at ANY dose, so the wood layer is the second lever. clang fc 2000 +12 + thunk fc 2000 +12 lands PASS/clean (centroid 296.8, peak -1.08); +12 on one take alone can also ship SOFT rows - the grid, not the ear, picked this cell."
     },
     {
      "name": "thunk",
      "prompt": "a short wooden thunk of a wooden shield absorbing a blow, dense wood impact, low mid knock, single hit, close, dry",
-     "note": "'a short wood *thunk* sound' as its own take, so its 180-500 Hz body is a layer the row can measure, not a side effect of the clang shelf_high +6 dB at 2500 Hz: the measured price of the 'sharp' ask (probe15 on run #1's raw take: this is how brightness is bought - a shelf on the take that carries it, never a mix-level floor).",
+     "note": "'a short wood *thunk* sound' as its own take, so its 180-500 Hz body is a layer the row can measure, not a side effect of the clang shelf_high +12 dB at 2000 Hz (was +6 at 2500): the 2D sweep (probe2.py, 2026-12-15) shows the wood take is the band's second lever - clang alone cannot reach the 0.0083 floor, the pair can.",
      "onset": true,
      "trim_s": 0.67,
      "offset_s": 0.03,
@@ -361,8 +361,8 @@
       {
        "op": "shelf_high",
        "params": {
-        "fc": 2500.0,
-        "gain_db": 6.0
+        "fc": 2000.0,
+        "gain_db": 12.0
        }
       }
      ]
@@ -373,7 +373,7 @@
    "id": "sword_block",
    "kind": "combat",
    "title": "two blades clashing in a block, sharp and dampened",
-   "prompt": "two steel sword blades clashing in a block, a sharp short dampened clang with a brief dull slap and no long ring, single block, close",
+   "prompt": "two steel sword blades clashing in a block, a bright metallic ping with a short sharp ring and a quick slap, the ring damped fast, single block, close",
    "seconds": 0.7,
    "room": "room_large",
    "note": "The sword series 'needs more of a sharp but dampened clang'; the shield clash 'similar with a short wood *thunk* sound'; the hit monster 'i would skip the monster sound and go with a dampened clang mixed with a thwack sound and have the game mix in a specific monster hit sound'. SINGLE TAKE (the control for the sword colour law): the shipped prompt asked for 'bright metallic ring, spark' and the render answered centroid 5175 Hz with 0.630 of its energy above 4 kHz and an rt60 of 0.19 s - the SHARP half arrived, the DAMPED half is a tail question, and the owner heard brightness without the damp. This row keeps one render so the colour law is tested on the prompt alone, with no layer to hide behind. P0.3e (run #1, 2026-12-10): the colour law is the ACCEPTED sibling (centroid 5175.4 Hz, upper 0.2554 of 1500-4000 Hz, lowmid 0.0258 - measured by audio\\characterize.py into accepted_corpus.json) times [1/4, 4] on the window and times 0.6 on the floor. Run #1 failed 62 of 96 candidates, and 23 band floors plus 42 centroid windows were laws the owner's own accepted files do not meet; the same prompt on the same arm moved the centroid by a factor of 10 across seeds, so the hard law is wide and the A/B ranking cost does the fine colour work.",
@@ -414,7 +414,7 @@
     {
      "name": "click",
      "prompt": "a sharp small heel click on stone, a bright crisp transient at the end of a step, very short, dry, close",
-     "note": "60 ms of heel, 50 ms in: the '1.5-4 kHz' transient the shipped row measured 0.015 of shelf_high +6 dB at 4000 Hz: the measured price of the 'sharp' ask (probe15 on run #1's raw take: this is how brightness is bought - a shelf on the take that carries it, never a mix-level floor). take_ref_lufs false: a 60 ms transient is shorter than one BS.1770 window (2880 samples at 48 kHz), so it cannot be LUFS-matched; its audibility law is min_rise_db on its own span (measured: this refusal killed all six step_walk candidates of run #1).",
+     "note": "60 ms of heel, 50 ms in: the '1.5-4 kHz' transient the shipped row measured 0.015 of shelf_high +12 dB at 1800 Hz (was +6 at 4000): P1 (2026-12-15, 0-GPU band sweep at seed 21005, probe_band.py) - the gate band is 1500-4000 Hz and a high shelf lifts ABOVE its fc, so fc 4000 left the boost outside the band (measured upper 0.0058 vs the 0.0092 floor); fc 1800 +9 lands 0.0135 (47 % margin), centroid 182.2 -> 200.4, LUFS -17.0, peak -2.17, clean - and fc 1800 +12 is WORSE (0.0071): the sweep is NOT monotone (EQ moves the peak, the ladder answers). This is how brightness is bought - a shelf on the take that carries it, inside the measured band, never a mix-level floor. take_ref_lufs false: a 60 ms transient is shorter than one BS.1770 window (2880 samples at 48 kHz), so it cannot be LUFS-matched; its audibility law is min_rise_db on its own span (measured: this refusal killed all six step_walk candidates of run #1).",
      "onset": true,
      "trim_s": 0.06,
      "offset_s": 0.05,
@@ -425,8 +425,8 @@
       {
        "op": "shelf_high",
        "params": {
-        "fc": 4000.0,
-        "gain_db": 6.0
+        "fc": 1800.0,
+        "gain_db": 9.0
        }
       }
      ],
@@ -473,12 +473,12 @@
       {
        "op": "shelf_high",
        "params": {
-        "fc": 3500.0,
+        "fc": 1800.0,
         "gain_db": 12.0
        }
       }
      ],
-     "note": " shelf_high +12 dB at 3500 Hz: the measured price of the 'sharp' ask (probe15 on run #1's raw take: this is how brightness is bought - a shelf on the take that carries it, never a mix-level floor). take_ref_lufs false: a 60 ms transient is shorter than one BS.1770 window (2880 samples at 48 kHz), so it cannot be LUFS-matched; its audibility law is min_rise_db on its own span (measured: this refusal killed all six step_walk candidates of run #1).",
+     "note": " shelf_high +12 dB at 1800 Hz (was 3500): the gate band is 1500-4000 Hz and a high shelf lifts ABOVE its fc, so fc 3500 left most gain outside the band (measured upper 0.0018 vs the 0.002 floor at seed 21006); fc 1800 +12 lands 0.0030 (50 % margin), centroid 94.3, LUFS -17.0, peak -2.42, clean (probe_band.py, 0-GPU). A shelf on the take that carries it, INSIDE the measured band, never a mix-level floor. take_ref_lufs false: a 60 ms transient is shorter than one BS.1770 window (2880 samples at 48 kHz), so it cannot be LUFS-matched; its audibility law is min_rise_db on its own span (measured: this refusal killed all six step_walk candidates of run #1).",
      "take_ref_lufs": false
     }
    ],
@@ -488,7 +488,7 @@
    "id": "missile_cast",
    "kind": "spell",
    "title": "magic missile cast (loudness worklist, single take)",
-   "prompt": "a magic missile being cast, a bright rising arcane zap with a dense burst of crackling sparks, loud and forward, short, close, fantasy",
+   "prompt": "a magic missile being cast, an electric crackle burst over a deep woody thump, sparks flying, a tight burst of static discharge, loud and forward, short, close, fantasy",
    "seconds": 0.9,
    "room": "lab",
    "note": "The set's loudest loudness purchase: 26.69 dB of peak+crest to reach its -16 rung (run #6), which is the lane's own definition of a render that is too quiet. The prompt is rewritten to ask for FORWARD energy ('loud and forward', 'dense burst') because the lane's gain cap is the anti-crackle law: the only legal way to buy 26 dB is a louder generation. Shipped colour: centroid 687 Hz, cpp 5.92, rt60 0.90 s. P0.3e (run #1, 2026-12-10): the colour law is the ACCEPTED sibling (centroid 686.7 Hz, upper 0.0702 of 1500-4000 Hz, lowmid 0.1836 - measured by audio\\characterize.py into accepted_corpus.json) times [1/4, 4] on the window and times 0.6 on the floor. Run #1 failed 62 of 96 candidates, and 23 band floors plus 42 centroid windows were laws the owner's own accepted files do not meet; the same prompt on the same arm moved the centroid by a factor of 10 across seeds, so the hard law is wide and the A/B ranking cost does the fine colour work.",
@@ -503,7 +503,7 @@
    "id": "missile_impact",
    "kind": "spell",
    "title": "magic missile impact (detail worklist, single take)",
-   "prompt": "a magic missile hitting its target, a bright dense crack of sparks with a short airy pop, loud and forward, single impact, close, fantasy",
+   "prompt": "a magic missile hitting its target, a crisp snare-like snap crack, a short woody knock, a tight burst of sizzling sparks with a brief settling tail, a small pop of air, loud and forward, single impact, close, fantasy",
    "seconds": 0.5,
    "room": "lab",
    "note": "The set's second-thinest detail keeping: the lane spent 89 % of this row's short-term range (drc ratio 0.11) to land it on -16, and the shipped render put 0.943 of its energy in 1.5-4 kHz at a 2177 Hz centroid (temp/probe6.py) - all sizzle, no body. The prompt asks for the pop as well as the sparks. P0.3e (run #1, 2026-12-10): the colour law is the ACCEPTED sibling (centroid 2177.1 Hz, upper 0.9433 of 1500-4000 Hz, lowmid 0.0062 - measured by audio\\characterize.py into accepted_corpus.json) times [1/4, 4] on the window and times 0.6 on the floor. Run #1 failed 62 of 96 candidates, and 23 band floors plus 42 centroid windows were laws the owner's own accepted files do not meet; the same prompt on the same arm moved the centroid by a factor of 10 across seeds, so the hard law is wide and the A/B ranking cost does the fine colour work.",
@@ -559,7 +559,7 @@
    "id": "amb_forest",
    "kind": "ambient",
    "title": "night forest loop: panned wind beds plus events at random intervals",
-   "prompt": "a night forest room tone: light wind flowing through tree branches and leaves, steady and airy, with an occasional distant bird call at random intervals, no insects",
+   "prompt": "night forest outdoors: wind moving through heavy leafy branches with slow swells, many leaves rustling, the low woody body of the trees, with an occasional bird call at random intervals, natural, steady, no insects",
    "seconds": 16.0,
    "room": "forest",
    "note": "amb_forest 'sounds too much like a cicada invasion ... should be more of a light wind flowing through tree branches and only an occasional bird or other animal noise played at random intervals'. THE RECIPE: two wind beds, panned hard, so the bed has width and no single seam, and the bird/leaf events placed on the CLOSED loop with wrap_s (a call running off the end re-enters at the head, so the loop has no hole) at random offsets drawn from a generator seeded by the row's seed (random to the ear, reproducible in the evidence). THE LAWS, cut on the shipped row (temp/probe6.py: 0.966 of the energy in 1500-4000 Hz, flatness 0.0019, centroid 2325): upper band ceiling 0.55 (the cicada invasion as a number), a lowmid floor of 0.03 and a high floor of 0.01 so the bed has body AND air instead of a single scream band, flatness_min 0.005 (0.0019 is a pure tone, and wind through leaves is noise-like), centroid 200-3000. Event gains are the audibility arithmetic: bird -3 dB (rise ~1.76 dB) and rustle -5 dB (rise ~1.19 dB) against the row's 1.0 dB floor, so 'occasional' is audible without becoming an event the loop gate calls a defect. MEASURED ON THE FIRST ARM-A SMOKE (2026-12-09): the three birds rose 1.26/1.79/2.16 dB at -3 dB and the two rustles 1.22/0.91 at -5 dB, so the audibility floor is PER TAKE (bird keeps the row's 1.0 dB, rustle 0.6 - texture is not judged by the event's law), and wind_b's prompt was rewritten after its take measured flatness 0.00002: one note at 471-495 Hz and -133.70 dB above 4 kHz, a drone where the leaves should be. P0.3e (run #1, 2026-12-10): the colour law is the ACCEPTED sibling (centroid 2325.3 Hz, upper 0.9661 of 1500-4000 Hz, lowmid 0.0088 - measured by audio\\characterize.py into accepted_corpus.json) times [1/4, 4] on the window and times 0.3 on the floor. Run #1 failed 62 of 96 candidates, and 23 band floors plus 42 centroid windows were laws the owner's own accepted files do not meet; the same prompt on the same arm moved the centroid by a factor of 10 across seeds, so the hard law is wide and the A/B ranking cost does the fine colour work. P0.3e: loop_period_s 6.0 (run #1's spec validation printed the g_law problem 'amb_forest loop_period_s: loop rows need a stated loop_period_s'); loop_crop_ceiling 9.0 so the crop stays inside the bed and the loop length law is measured against the period, not the raw; layer_ref_ceiling_dbfs -0.9 because the wind takes carry a 15.1 dB crest and at -3.0 the reference stopped 1.15 dB short of -30 LUFS, which fired the one-reference spread gate (replay of run #1's raws, arm C).",
@@ -583,26 +583,26 @@
    "layers": [
     {
      "name": "wind_a",
-     "prompt": "light wind flowing steadily through tree branches and leaves, a soft continuous leafy rustle, airy and gentle, evenly from second to second, distant, natural, no insects, no crickets, no birds",
+     "prompt": "wind moving steadily through heavy tree branches, a continuous leafy rustle of many leaves with slow swells, the low woody body of a tree in wind, evenly from second to second, natural, no insects, no crickets, no birds",
      "note": "a BED take: onset=False, because aligning a bed on its first onset cuts its head and the period law then closes on a clip the ear hears as shortened",
      "onset": false,
      "seconds": 16.0,
      "render_s": 16.0,
      "pan": -0.35,
      "gain_db": 0.0,
-     "spine": "night forest, outdoors, distant, natural, steady, no music, no UI beeps",
+     "spine": "night forest, outdoors, natural, steady, no music, no UI beeps",
      "negative": "low quality, music, melody, insects, crickets, cicadas, frogs, birds, chirping, buzzing, wind gusts, storm, rain, thunder, waves, melody, rhythm, speech, voice, footsteps, one loud event, low quality"
     },
     {
      "name": "wind_b",
-     "prompt": "a second layer of light wind high in the leaves, a soft airy swish of many separate leaves, thin broadband leaf texture, shimmering, thin and distant, steady, even, no insects, no birds, no gusts, no humming, no tone",
+     "prompt": "a second layer of wind high in the leaves, an airy swish of many separate leaves with slow swells, fine leaf texture shimmering and settling, steady, even, no insects, no birds, no gusts, no humming, no tone",
      "note": "the second bed, panned opposite and 1.5 dB under: two takes of 'the same thing' sum to +6.02 dB, so the recipe's gains are the headroom law. The prompt now names MANY SEPARATE LEAVES and broadband texture and bans humming: the arm-A take of the old prompt (2026-12-09, probe8.py) measured flatness 0.00002 with its peaks at 471-495 Hz and -133.70 dB above 4 kHz - the model sang one note instead of moving leaves, so half the bed was a drone",
      "onset": false,
      "seconds": 16.0,
      "render_s": 16.0,
      "pan": 0.35,
      "gain_db": -1.5,
-     "spine": "night forest, outdoors, distant, natural, steady, no music, no UI beeps",
+     "spine": "night forest, outdoors, natural, steady, no music, no UI beeps",
      "negative": "low quality, music, melody, insects, crickets, cicadas, frogs, birds, chirping, buzzing, wind gusts, storm, rain, thunder, waves, melody, rhythm, speech, voice, footsteps, one loud event, low quality",
      "seed_off": 101
     }
@@ -653,13 +653,13 @@
    "id": "amb_tavern",
    "kind": "ambient",
    "title": "tavern loop: three far murmurs plus room events",
-   "prompt": "a tavern room tone: a room full of people talking in an overlapping low murmur, all words indiscernible, far from the microphone, with a chair scrape, a tankard set down and one low laugh far away, no melody",
+   "prompt": "a crowded tavern: a room full of many people talking all at once in overlapping chatter, voices at many pitches, all words indiscernible, a full room of social noise, with a chair scrape, a tankard set down and one laugh, no melody",
    "seconds": 14.0,
    "room": "tavern",
    "note": "amb_tavern 'sounds like kids playing with musical instruments and not a room fills with people indiscernibly talking and socializing (the indiscernible part is important) ... room effect systems and setting the source far away and with a little chorus and then layered with different vocalizations can help'. THE RECIPE, taken from the owner's own prescription: THREE murmur layers, each lowpassed (4.6-6 kHz), each with A LITTLE CHORUS (mix 0.12-0.22, so one voice becomes a section of voices), each placed FAR AWAY by ISO 9613-1 air absorption (distance_m 7-9, no room on the layer: the row's own tavern room is applied once to the mixed bed by style(), so the room is the room the whole asset stands in), panned -0.45/0/+0.45. THE LAWS: cpp_max 8.5 fires on the shipped row's 9.71 (temp/probe6.py) - cepstral pitch strength is 'kids with musical instruments' as a number, and a crowd whose words are indiscernible has no strong pitch; flatness_min 0.005 (shipped 0.0028) asks for noise-like texture; an upper-band ceiling of 0.12 keeps the bed from arriving as hiss. The events sit at -5/-7/-9 dB and audible_min_db is 0.4, printed per layer: the chair is meant to be heard, the laugh is meant to be a shape under the bed, which is exactly what the owner's 'the indiscernible part is important' asks for. MEASURED ON THE FIRST ARM-A SMOKE (2026-12-09) and fixed in this revision: (1) the three murmurs rendered as TONAL DRONES (peaks 662/467/289 Hz, nothing above 4 kHz at -81..-100 dB, flatness 0.00022-0.00215), the mix measured flatness 0.00014 - so the bed gained a HEARTH layer, the tavern's own broadband source, at -9 dB; (2) an indiscernible crowd has NO period (corr -1.0 at every lag, the search's own fallback answer), so the row sets loop_period_required false and the loop law lives on the seam, which measured closed at 0.07 dB of level step and 0.459x join slope; (3) the events' rises measured 1.26-1.87 dB (chair), 0.35-1.08 (tankard) and 0.56 (laugh) at -5/-7/-9 dB, so the floor is per take, not per row: 0.3 for the tankard and the laugh, the row's 0.4 for the chair; (4) kit.level_flatten moved the bed from -2.58 to -2.64 dB of sag, so the lane now keeps a flatten only when it measurably steadied the bed. P0.3e (run #1, 2026-12-10): the colour law is the ACCEPTED sibling (centroid 437.9 Hz, upper 0.0227 of 1500-4000 Hz, lowmid 0.1775 - measured by audio\\characterize.py into accepted_corpus.json) times [1/4, 4] on the window and times 0.3 on the floor. Run #1 failed 62 of 96 candidates, and 23 band floors plus 42 centroid windows were laws the owner's own accepted files do not meet; the same prompt on the same arm moved the centroid by a factor of 10 across seeds, so the hard law is wide and the A/B ranking cost does the fine colour work. law_tightens_accepted true: flatness_min 0.005 is TIGHTER than the accepted tavern's 0.00278, because the accepted bed is the complaint (a drone with a melody: cpp 11.32 against the human voice's 3.9). cpp_max 8.5 stays the gate.",
    "loop": true,
    "loop_period_required": false,
-   "negative": "low quality, music, melody, instrument, instruments, guitar, flute, drum, rhythm, beat, singing, song, chant, words, intelligible speech, one voice, solo, lead vocal, shouting, arguing, laughter only, announcer, low quality",
+   "negative": "low quality, music, melody, instrument, instruments, guitar, flute, drum, rhythm, beat, singing, song, chant, words, intelligible speech, one voice, solo, lead vocal, shouting, arguing, laughter only, announcer, humming, one note, drone, sustained tone, low quality",
    "audible_min_db": 0.4,
    "cpp_max": 8.5,
    "flatness_min": 0.005,
@@ -671,7 +671,7 @@
    "layers": [
     {
      "name": "murmur_a",
-     "prompt": "a crowd of people talking in an overlapping low murmur, many voices at one level, all words indiscernible, a steady room of chatter, far from the microphone, no lead voice, no melody",
+     "prompt": "a crowd of many people talking all at once in overlapping chatter, voices at many pitches, men and women, all words indiscernible, a steady full room of voices, no lead voice, no melody",
      "note": "'a little chorus' (14 % wet): one generated voice becomes a section of voices, and 8 m of ISO air takes the HF the crowd must not have",
      "onset": false,
      "seconds": 14.0,
@@ -680,8 +680,8 @@
      "gain_db": 0.0,
      "distance_m": 8.0,
      "seed_off": 7,
-     "spine": "tavern interior, warm, crowded, far from the microphone, no music, no UI beeps",
-     "negative": "low quality, music, melody, instrument, instruments, guitar, flute, drum, rhythm, beat, singing, song, chant, words, intelligible speech, one voice, solo, lead vocal, shouting, arguing, laughter only, announcer, low quality",
+     "spine": "tavern interior, warm, crowded, no music, no UI beeps",
+     "negative": "low quality, music, melody, instrument, instruments, guitar, flute, drum, rhythm, beat, singing, song, chant, words, intelligible speech, one voice, solo, lead vocal, shouting, arguing, laughter only, announcer, humming, one note, drone, sustained tone, low quality",
      "ops": [
       {
        "op": "lowpass",
@@ -704,7 +704,7 @@
     },
     {
      "name": "murmur_b",
-     "prompt": "a second layer of overlapping tavern chatter, mid voices, men and women, all words indiscernible, steady, no rhythm, no song, no lead voice, far away",
+     "prompt": "a second layer of overlapping tavern chatter, many mid voices at once, men and women at many pitches, all words indiscernible, steady, no rhythm, no song, no lead voice",
      "note": "the chorus is deeper here (20 % wet) so the two beds' chorus rates beat against each other instead of doubling one voice",
      "onset": false,
      "seconds": 14.0,
@@ -713,8 +713,8 @@
      "gain_db": -1.0,
      "distance_m": 7.0,
      "seed_off": 211,
-     "spine": "tavern interior, warm, crowded, far from the microphone, no music, no UI beeps",
-     "negative": "low quality, music, melody, instrument, instruments, guitar, flute, drum, rhythm, beat, singing, song, chant, words, intelligible speech, one voice, solo, lead vocal, shouting, arguing, laughter only, announcer, low quality",
+     "spine": "tavern interior, warm, crowded, no music, no UI beeps",
+     "negative": "low quality, music, melody, instrument, instruments, guitar, flute, drum, rhythm, beat, singing, song, chant, words, intelligible speech, one voice, solo, lead vocal, shouting, arguing, laughter only, announcer, humming, one note, drone, sustained tone, low quality",
      "ops": [
       {
        "op": "lowpass",
@@ -737,7 +737,7 @@
     },
     {
      "name": "murmur_c",
-     "prompt": "a third layer of distant tavern talk and low laughter, a full room of indiscernible conversation, steady texture, no focal event, far away",
+     "prompt": "a third layer of tavern talk and laughter, a full room of indiscernible conversation at many pitches, steady texture, no focal event",
      "note": "the third 'different vocalization', 9 m out and 2 dB under: three layers is what 'layered with different vocalizations' means as a mix",
      "onset": false,
      "seconds": 14.0,
@@ -746,8 +746,8 @@
      "gain_db": -2.0,
      "distance_m": 9.0,
      "seed_off": 401,
-     "spine": "tavern interior, warm, crowded, far from the microphone, no music, no UI beeps",
-     "negative": "low quality, music, melody, instrument, instruments, guitar, flute, drum, rhythm, beat, singing, song, chant, words, intelligible speech, one voice, solo, lead vocal, shouting, arguing, laughter only, announcer, low quality",
+     "spine": "tavern interior, warm, crowded, no music, no UI beeps",
+     "negative": "low quality, music, melody, instrument, instruments, guitar, flute, drum, rhythm, beat, singing, song, chant, words, intelligible speech, one voice, solo, lead vocal, shouting, arguing, laughter only, announcer, humming, one note, drone, sustained tone, low quality",
      "ops": [
       {
        "op": "lowpass",
@@ -779,8 +779,8 @@
      "gain_db": -3.0,
      "distance_m": 5.0,
      "seed_off": 701,
-     "spine": "tavern interior, warm, crowded, far from the microphone, no music, no UI beeps",
-     "negative": "low quality, music, melody, instrument, instruments, guitar, flute, drum, rhythm, beat, singing, song, chant, words, intelligible speech, one voice, solo, lead vocal, shouting, arguing, laughter only, announcer, low quality",
+     "spine": "tavern interior, warm, crowded, no music, no UI beeps",
+     "negative": "low quality, music, melody, instrument, instruments, guitar, flute, drum, rhythm, beat, singing, song, chant, words, intelligible speech, one voice, solo, lead vocal, shouting, arguing, laughter only, announcer, humming, one note, drone, sustained tone, low quality",
      "ops": [
       {
        "op": "lowpass",
@@ -808,7 +808,7 @@
      "gain_db": -5.0,
      "pan": -0.35,
      "distance_m": 6.0,
-     "spine": "tavern interior, warm, crowded, far from the microphone, no music, no UI beeps",
+     "spine": "tavern interior, warm, crowded, no music, no UI beeps",
      "negative": "low quality, music, melody, speech, glass shattering, shouting, long scrape, squeak"
     },
     {
@@ -827,7 +827,7 @@
      "pan": 0.3,
      "distance_m": 6.5,
      "min_rise_db": 0.3,
-     "spine": "tavern interior, warm, crowded, far from the microphone, no music, no UI beeps",
+     "spine": "tavern interior, warm, crowded, no music, no UI beeps",
      "negative": "low quality, music, melody, speech, glass shattering, splash, multiple hits"
     },
     {
@@ -846,7 +846,7 @@
      "pan": 0.1,
      "distance_m": 9.0,
      "min_rise_db": 0.0,
-     "spine": "tavern interior, warm, crowded, far from the microphone, no music, no UI beeps",
+     "spine": "tavern interior, warm, crowded, no music, no UI beeps",
      "negative": "low quality, music, melody, words, speech, one voice, solo, hahaha, close laugh, loud laugh"
     }
    ],
