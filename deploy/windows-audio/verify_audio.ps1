@@ -201,7 +201,8 @@ if (Test-Path $repoCopy) {
 
 Write-Host ""
 Write-Host "portal-side check (run on halo.home.lan):" -ForegroundColor Cyan
-Write-Host "  curl.exe -s http://rainbowblock.home.lan:$Port/health" -ForegroundColor Cyan
-Write-Host "  and add the door to the portal's MCP list as http://rainbowblock.home.lan:$Port/mcp" -ForegroundColor Cyan
-Write-Host "  Test-NetConnection rainbowblock.home.lan -Port $Port   (run on halo.home.lan, if enabled)" -ForegroundColor Cyan
+Write-Host "  curl.exe -s http://RainbowBlock.home.lan:$Port/health" -ForegroundColor Cyan
+Write-Host "  mesh lane (harness bootstrap law): the door is announced by the node registry - mesh_services node=rainbowblock shows the audio-mcp row; mesh_call door=rainbowblock/audio-mcp tool=audio_caps drives it (one door + one token, schema on demand)" -ForegroundColor Cyan
+Write-Host "  default: NO harness MCP row - the door's tools/list is ~2.2k tokens of passive load on every model request (door price law); a direct row is an owner opt-in for one dedicated big-context session" -ForegroundColor Cyan
+Write-Host "  Test-NetConnection RainbowBlock.home.lan -Port $Port   (run on halo.home.lan, if enabled)" -ForegroundColor Cyan
 exit $fail

@@ -1265,11 +1265,33 @@ response.
     carried "license-gated repo? sign in" - a bare `?` in prose matches the
     portal kit test's PS7 ternary net (`word? word`), so the kit's prose
     avoids bare question marks and both copies stay byte-identical.
-  * Portal-side and open: **P2** the portal's own MCP row
-    (`{"type": "remote", "url": "http://rainbowblock.home.lan:8097/mcp"}` - there
-    is no UI page for this, it is a config row like the agent kit's `halo-kb`
-    door), and a **git remote for `C:\forge\kit`** (until one exists the merge
-    is a manual copy, which is how drift starts).
+  * **P2 (the portal's own MCP row) RETIRED by the harness bootstrap law
+    (owner 2026-12-13/14, KB harness-bootstrap + door-price law):** harness
+    config is ONE door (halo-kb) + ONE token, and the mesh answers
+    inventory at runtime - `mesh_services` lists the announced rows
+    (the `audio-mcp` row shows on the rainbowblock door, TCP-observed),
+    `mesh_call door=rainbowblock/audio-mcp` drives it, and the schema
+    arrives on demand (omit args). The measured price decided it: the
+    audio door's `tools/list` is ~2,200 tokens riding EVERY model
+    request (the KV cache amortizes the prefill, never the window
+    space), so 51 ops wired into every agent's context is exactly what
+    the tree lane exists to avoid. Proven live 2026-12-15: `audio_caps`
+    answered through `mesh_call` with zero extra passive schema. A
+    direct harness row stays an owner opt-in for one dedicated
+    big-context audio session, never the default. Open: a **git remote
+    for `C:\forge\kit`** (until one exists the merge is a manual copy,
+    which is how drift starts).
+  * **Mesh law update 2026-12-15 (meshd 0.3.7 on the box, portal running
+    `a6ba60c`):** the enumeration lane is LIVE in the running portal -
+    `mesh_services` (brief/price/filters) answers the whole mesh in ~2 KB,
+    each door's schema price is measured on a background pass, and
+    `mesh_call` proved the audio door through the one-door shape. meshd
+    cards are STILL image-forge (16) + llm-router (6) only - repo
+    `mesh/meshd/main.rs` builds them from `forge_caps` at :8096 + llama
+    ids; the audio card lane (P3) stays a Rust change, portal-owned, and
+    the registry row stays the honest announcement surface. `verify_audio.ps1`
+    now prints the mesh lane (mesh_services/mesh_call) instead of the
+    retired MCP-row advice.
   * **P4b (the deployable module + mesh enumeration) 2026-12-13:** the fresh-node
     lane became executable - **`install_audio_forge.ps1`** (idempotent: base
     forge precondition, ComfyUI >= 0.22 measured from `pyproject.toml`, pinned

@@ -45,25 +45,41 @@ mesh already has the multi-service answer, and this is the lane:
 So "add the audio forge to the mesh" on a node is a data edit: the
 services.json row. No portal setting per service, no rebuild.
 
-## The agent-facing MCP row
+## The agent lane — the tree, not the wiring (harness bootstrap law)
 
-To let the portal's harness agents drive the door, the harness opencode
-config carries one remote MCP entry (the same shape as the portal-memory
-row the harness seed writes):
+Harness config stays **one door and one token** (the `halo-kb` row): the
+mesh answers inventory at runtime, so the audio door is reached through
+the one door it is announced behind:
+
+* `mesh_services {node: "rainbowblock"}` — the row is the discovery:
+  `audio-mcp`, port 8097, state `running` (meshd's TCP probe observed);
+* `mesh_call {door: "rainbowblock/audio-mcp", tool: "audio_caps"}` —
+  omit `args` first and the door's schema arrives **on demand** (the
+  tree, not the deluge); the first call a new model should make is
+  `audio_caps`: contract, loudness ladder, per-kind colour laws, and
+  the prompt law ("name the sources, not the register"), so the next
+  model can make good samples without reading this doc.
+
+Why the door is **not** a standing harness MCP row: the door has 51 ops
+and its `tools/list` measures **2,199 tokens** of passive load (meshd's
+door-price pass, 2026-12-15) that occupies every model request's
+context (the KV cache amortizes the prefill, never the *space* — the
+door-price law). Wiring it into every agent's window is exactly what
+the tree lane exists to avoid. Measured
+live 2026-12-15: `audio_caps` answered through `mesh_call` with zero
+extra passive schema.
+
+Owner opt-in only — one dedicated, large-context audio session — is the
+direct remote MCP entry, no header, no token: the door has no auth and
+the firewall is the gate (name law: `.home.lan` references; the rule
+keeps the static IP):
 
 ```json
 "mcp": {
   "audio-forge": { "type": "remote",
-                   "url": "http://rainbowblock.home.lan:8097/mcp" }
+                   "url": "http://RainbowBlock.home.lan:8097/mcp" }
 }
 ```
-
-No header, no token: the door has no auth, and the firewall is the gate
-(name law: `.home.lan` references; the firewall rule keeps the static IP).
-The door's `audio_caps` tool is the first call a new model should make —
-it carries the contract, the loudness ladder, the per-kind colour laws,
-and the prompt law ("name the sources, not the register"), so the next
-model can make good samples without reading the doc.
 
 ## Install on a fresh node
 
