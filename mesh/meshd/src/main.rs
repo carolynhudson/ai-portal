@@ -21,7 +21,7 @@
 // subagent-key` -> C:\forge\llama\subagent_key.txt (ONE-token law; the file
 // is the fallback). Firewall gates 8092 to the portal IP; localhost always.
 use std::net::SocketAddr;
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -1018,13 +1018,66 @@ fn run_hidden(prog: &str, args: &[&str]) -> bool {
     cmd.output().map(|o| o.status.success()).unwrap_or(false)
 }
 
-fn spawn_hidden(prog: &str, args: &[&str]) -> bool {
+// CHILD LOG LAW (2026-12-14, KB #426): a child inherits THIS process's std
+// handles unless we point them somewhere, and the meshd task redirects ours to
+// <root>\logs\meshd.out.log / meshd.err.log (start_forge_meshd.ps1). So every
+// launcher mesh_service starts - and, by handle inheritance, its whole process
+// tree - writes straight into meshd's log. Measured on this box: the agent
+// harness chatter that landed there carried a one-time pairing code in
+// plaintext. Give every spawn its own files under <root>\logs; when that is
+// impossible send the child to the null device, because inheriting meshd's log
+// is never an acceptable fallback.
+fn child_log_files(tag: &str) -> Option<(std::fs::File, std::fs::File)> {
+    let dir = std::path::Path::new(&root()).join("logs");
+    if std::fs::create_dir_all(&dir).is_err() {
+        return None;
+    }
+    let stamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let safe: String = tag
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    let base = format!("meshd-spawn-{}-{}", safe, stamp);
+    let open = |suffix: &str| {
+        std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(std::path::Path::new(&dir).join(format!("{}{}", base, suffix)))
+    };
+    match (open(".out.log"), open(".err.log")) {
+        (Ok(o), Ok(e)) => Some((o, e)),
+        _ => None,
+    }
+}
+
+fn spawn_hidden(tag: &str, prog: &str, args: &[&str]) -> bool {
     let mut cmd = Command::new(prog);
     cmd.args(args);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(0x08000000);
+    }
+    match child_log_files(tag) {
+        Some((out, err)) => {
+            cmd.stdin(Stdio::null())
+                .stdout(Stdio::from(out))
+                .stderr(Stdio::from(err));
+        }
+        None => {
+            cmd.stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null());
+        }
     }
     cmd.spawn().is_ok()
 }
@@ -1058,10 +1111,13 @@ async fn start_service(id: &str, port: u16, launcher: &str) -> Value {
     // requires the Bypass (2026-11-07 law). Linux launchers are .sh scripts
     // (kit law: their own guards, bash explicit, never via sh).
     #[cfg(windows)]
-    spawn_hidden("powershell.exe",
-        &["-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", launcher]);
+    spawn_hidden(
+        id,
+        "powershell.exe",
+        &["-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", launcher],
+    );
     #[cfg(not(windows))]
-    spawn_hidden("bash", &[launcher]);
+    spawn_hidden(id, "bash", &[launcher]);
     // comfyui boots slow: poll 120 x 500ms = 60s
     for _ in 0..120 {
         if tcp_open(port).await {
