@@ -311,17 +311,27 @@ def freeform_law(url):
              amblaw, tm["mid_frac"], ambmid))
     if not teeth:
         fails[0] += 1
-    drone = r"C:\forge\ComfyUI\output\gm_mcp\A\s90210\gen_ambient.wav"
+    # The fixture, PINNED in the kit (2026-12-15): the old path was the door's
+    # OWN render tree at a fixed seed, and the 12/13 prompt-law re-render of
+    # that seed wrote clean audio over the 65.5 Hz drone - a gate's fixture
+    # must not live where door renders land. This is the era render s90215
+    # (85.7 Hz, mid 0.0000). The flag law is the row's law: the render trips
+    # when it breaks ANY merged floor (the original tripped both; this trips
+    # mid, 100% under the 0.0001 floor).
+    drone = os.path.join(here, "fixtures", "law_teeth_drone.wav")
     if os.path.exists(drone):
         rm = kit.load(drone)[0]
         rm = kit.measure(rm, 48000)
         ok_m = amblaw is not None and ambmid is not None \
-            and rm["centroid_hz"] < amblaw and rm["mid_frac"] < ambmid
+            and (rm["centroid_hz"] < amblaw or rm["mid_frac"] < ambmid)
         print("%-5s %-26s centroid %s Hz (floor %s), mid %s (floor %s)"
               % ("PASS" if ok_m else "FAIL", "freeform law teeth (material)",
                  rm["centroid_hz"], amblaw, rm["mid_frac"], ambmid))
         if not ok_m:
             fails[0] += 1
+    else:
+        fails[0] += 1
+        print("FAIL %-26s fixture missing: %s" % ("freeform law teeth (material)", drone))
     # the door MERGES the law into the synthesized row (0 GPU: the row builder only)
     sys.path.insert(0, os.path.join(os.path.dirname(here), "tools"))
     import audio_mcp
