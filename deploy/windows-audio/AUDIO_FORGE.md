@@ -1191,13 +1191,35 @@ response.
   the per-kind ladder with the crest-law waiver, the ratio anti-brick gate, the
   three rewritten prompts and `amb_forest`'s measured knobs. 413 gates, 0
   failed; the 35-row set on the GPU runs clean (run #6: 0 failed, 87.1 s).
-* **P0.3e (open)** - the model/chain A/B the owner asked about ("other models we
+* **P0.3e PASSED 2026-12-15** - the model/chain A/B the owner asked about ("other models we
   could test on or other tweaks to the generation chain"): `small-sfx` vs
   `medium` (fits at 7022 MiB) over the worklists the lane prints, seed sweeps,
   ranked by `kit.analyze` plus the per-kind band/centroid fit, each round
   written as an audition set; MOSS-SoundEffect probed in an isolated py3.12 venv
   as a proposal, not a build. Gate: a measured preference (louder raw renders,
-  lower crest purchase, no new defects), not a taste claim.
+  lower crest purchase, no new defects), not a taste claim. **The measured
+   verdict (`gm_ab-set5.json`: 144 candidates = 16 rows x 3 arms x 3 seeds,
+   acceptance seeds base 25000, 721.0 s, peak 5666 MiB, audition set
+   written): arm A stays shipped - 0 of 16 rows PREFERRED** (margin 25 = one
+   failure class). B (medium euler/20/cfg4) and C (the sampler control) DO
+   buy the loudness: raw median -20.3 / -16.7 LUFS against A's -25.6,
+   purchase p50 5.5 / 4.4 dB against 11.4 - and LOSE the gate: 18 / 20 of 48
+   PASS against A's 35, with 17 defect rows (hard 7+8, soft 10+5) against
+   A's 5. C proves half of B's loudness is the SAMPLER, not the weights
+   (small-sfx at euler/20/cfg4 renders raw -16.7). The failure classes are
+   the sound-carrying laws: 'upper' band over floor (the medium's sizzle),
+   centroid colour, the anti-crackle repair-order (C fires it on every
+   missile_cast seed), the audibility layer law. **B is a measured lane, not
+   a shipped arm: creature voices, whooshes, stairs grinds and the forest
+   wind bed win on it cleanly** (goblin_attack, troll_die, goblin_hurt,
+   stairs_stone, sword_miss_whoosh best-B/C without defect penalty;
+   amb_forest best-B) - ask B for air, ask A for body. **Layer recipes are
+   arm-A designs:** the tavern renders on A alone (B/C: 6/6 honest REFUSALS,
+   the hearth take lands peak +10..+12 dBFS, over the 24 dB gain cap: "a
+   take this quiet is a failed render, the answer is a louder generation");
+   step_walk's rail-headroom law fails on every B/C seed. adv_hurt_heavy
+   passes 9/9 on ALL arms (the only such row). Wall per candidate: A 0.8 s,
+   C 1.03 s, B 2.02 s. Consumer law shipped to `audio/GUILD_MASTER.md`.
 * **P0.4 (dsp_apply / loop / repair lanes DONE 2026-12-10; extend / inpaint DONE
   2026-12-11)** - the gate law, executed: `audio\verify_edit.py` (14 probes, 0
   GPU seconds, ~50 s) injects each named defect into ACCEPTED audio, asks the
