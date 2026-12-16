@@ -9,10 +9,10 @@ probes, 0 FAIL at 0 GPU seconds). Owner picks
 recorded 2026-12-01; nothing is claimed until its phase's gate prints measured
 values. This file is the lane map; the image forge's lane map lives in
 `C:\forge\llama\BUILD.md`, same discipline.
-Next: the voice lane (P1, the audition gate), the per-row decisions on the 8
-seed-0 colour failures of the P0.7 set run (0-GPU replay first), an arm B dose
-that survives the ladder (its renders land 2.83 dB under the rung and want a
-declick), P2 (the portal's MCP row - the JSON now ships in
+Next: the voice lane (P1, the audition gate) - the 8 seed-0 colour decisions
+landed 2026-12-15 (render round, kit `3a6ffd6`) and the arm B dose is
+**P0.3f PASSED 2026-12-15** (0-GPU replay lane, see the bullet below), so the
+node lane is clear until P1; P2 (the portal's MCP row - the JSON now ships in
 `docs/MESH_AUDIO_FORGE.md`, the owner adds the config row) and P3 (meshd
 audio cards; the portal-side card MAPPING + registry-row enumeration landed
 2026-12-13, P4b). **The owner's elevation step is DONE 2026-12-13**: the elevated
@@ -1220,6 +1220,34 @@ response.
    step_walk's rail-headroom law fails on every B/C seed. adv_hurt_heavy
    passes 9/9 on ALL arms (the only such row). Wall per candidate: A 0.8 s,
    C 1.03 s, B 2.02 s. Consumer law shipped to `audio/GUILD_MASTER.md`.
+ * **P0.3f PASSED 2026-12-15 (arm B dose, 0 GPU, replay lane over set5's 48 B
+   raws)** - "an arm B dose that survives the ladder", measured without a single
+   render. The B-lane rows (goblin_attack, goblin_hurt, troll_die,
+   sword_miss_whoosh, stairs_stone, amb_forest) pass **6/6 on seed 25000
+   as-rendered**; the dose is for the seeds that fire, and every fix is
+   render -> `audio_edit` -> RE-GATE (0 GPU, deterministic). Four findings.
+   (1) **truncated_end** (goblin_hurt s26009/27009, stairs s27014): edit
+   `fade out_s 0.04` (end -24.0 -> -37.0 dBFS, CLEAN) - and THE FADE IS
+   SEED-SENSITIVE AND NON-MONOTONE: 0.04 FIRES on the clean seed 25009, and on
+   that seed 0.04 fired while 0.08 cleared. Repair only the fired seeds, ladder
+   0.04 -> 0.08, judge the RESULT with audio_analyze. The render-lane row knob
+   `fade_out_s` shows the same arithmetic (0.02 keeps s25009, 0.04 breaks it) -
+   the tail law is per (row, seed), not per arm. (2) **`hum @ 0.0 s` on
+   goblin_attack s25015 is NOT hum: a 180 Hz engine TONE** (13.1 dB over its
+   neighbourhood); highpass 60/90/120 all leave it (13.1 -> 14.3). The kit's
+   notch is a narrow NEGATIVE `eq_peak`: fc 180 gain -9 q 12 measures 13.1 ->
+   6.3 excess, verdict CLEAN, loudness untouched (-15.00 LUFS). (3) **stairs
+   s26014 is refused by the repair-order gate with a CLEAN final file** (analyze
+   rows [], tp -3.51): that gate judges the LADDER'S REPAIR STAGE (declick's
+   score on a grindy raw), exactly as its own text says; audio_analyze on the
+   refused file is the consumer's re-gate. (4) **amb_forest s26012's period-law
+   FAIL is a MATERIAL law**: `loop_min_s` (5.0), `loop_crop_ceiling` (12.0),
+   `loop_corr_min` (0.45) all keep FAIL, and the `loop_min_s` dose BREAKS the
+   length law on the passing seed 25012 (crop 6.043 s under the asset floor) -
+   knobs do not manufacture a period, a seed swap does (4-8 s in-session).
+   Row-knob sweep surface measured too: `onset_rel` 0.5/0.65/0.8 does not trim
+   the 180 Hz tone (the tone is the event's own bed, not a head). Consumer
+   section "Arm B dose" shipped to `audio/GUILD_MASTER.md`.
 * **P0.4 (dsp_apply / loop / repair lanes DONE 2026-12-10; extend / inpaint DONE
   2026-12-11)** - the gate law, executed: `audio\verify_edit.py` (14 probes, 0
   GPU seconds, ~50 s) injects each named defect into ACCEPTED audio, asks the

@@ -117,6 +117,44 @@ render-loudness law, not a bug: the answer is a louder generation).
 - Loop law: HF-bearing loops want a fade >= 0.5 s at the join; the door's
   audio_loop closes with the seam gate (wrap vs the 20 dB floor).
 
+## Arm B dose (measured 2026-12-15, 0-GPU replay lane over the 48 B raws)
+
+Arm B renders are clean material with three seed-specific defects. Every fix
+is a two-call lane: `audio_generate {arm:"B"}` then `audio_edit` on the file
+(0 GPU, deterministic, re-gated). The 6 B-lane rows (goblin_attack,
+goblin_hurt, troll_die, sword_miss_whoosh, stairs_stone, amb_forest) passed
+6/6 on acceptance seed 25000 as-rendered; the doses below are for the seeds
+that fire.
+
+1. **`truncated_end` (goblin_hurt, stairs_stone - B tails run longer):**
+   `audio_edit ops=[{"op":"fade","params":{"out_s":0.04}}]` - measured:
+   goblin_hurt seeds 26009/27009 and stairs 27014 CLEAN (end -24.0 -> -37.0
+   dBFS). FADES ARE SEED-SENSITIVE AND NON-MONOTONE: 0.04 CLEARS the fired
+   seeds and FIRES on a clean seed (goblin_hurt 25009), and on s25009's own
+   edit 0.04 fired while 0.08 cleared it. Law: repair only the seeds whose
+   render gate fired, ladder the dose 0.04 -> 0.08, and read the
+   `audio_edit`/`audio_analyze` verdict on the RESULT, never assume it.
+2. **`hum @ 0.0 s` (goblin_attack s25015):** NOT mains hum - a 180 Hz
+   ENGINE TONE, 13.1 dB over its neighbourhood; a highpass does nothing
+   (the tone is at 180). The dose is a notch: `audio_edit
+   ops=[{"op":"eq_peak","params":{"fc":180,"gain_db":-9,"q":12}}]` -
+   measured 13.1 -> 6.3 dB excess, verdict CLEAN, loudness untouched
+   (-15.00 LUFS). The kit's notch is a narrow negative `eq_peak`.
+3. **stairs s26014 anti-crackle refusal with a CLEAN file:** the repair-order
+   gate judges the LADDER'S REPAIR STAGE (declick's score on a grindy raw),
+   not the shipped file - the final render analyzed CLEAN, 0 defect rows,
+   true peak -3.51. When a B render is refused on that gate, `audio_analyze`
+   the file: rows [] = the material is clean and ship-ready.
+4. **Loop period (amb_forest s26012):** the period law failing is a MATERIAL
+   law (that seed's bed has no real period - knobs `loop_min_s`,
+   `loop_crop_ceiling`, `loop_corr_min` do not manufacture one; measured:
+   every knob dose kept FAIL, and a shortened `loop_min_s` broke the
+   length law on a passing seed). The fix is a seed swap - a B render is
+   4-8 s in-session.
+5. **Colour gates (band/centroid) on non-B rows:** the colour laws are tuned
+   to arm A's accepted spectrum; B's brightness trips them by design. Ask B
+   only for the 6 air/creature rows; B is NOT for metal/wood/steps/layers.
+
 ## Tool utilization hints (each one is a law that cost measurements)
 
 1. **audio_caps first.** Every loudness number lives there. The door
@@ -129,10 +167,11 @@ render-loudness law, not a bug: the answer is a louder generation).
    lcm/8/cfg1) is shipped - body material: metal, wood, steps, all layered
    recipes. Arm **B** (medium euler/20/cfg4) is a BRIGHTER instrument:
    creature voices, whooshes, stairs grind, wind/air beds win on it
-   (measured 5 rows, no defect penalty, renders ~2x slower). B renders
-   ship through declick repair (the medium writes HARD clicks on some
-   seeds). B is NOT for the layered recipes (honest refusals). Ask B for
-   air, ask A for body.
+   (measured 6 rows, no defect penalty, renders ~2x slower). B's
+   seed-specific defects (truncated tail, 180 Hz tone, period law) each
+   have a measured edit-lane dose in the Arm B dose section above - the
+   loop is render, edit, RE-GATE. B is NOT for the layered recipes (honest
+   refusals). Ask B for air, ask A for body.
 4. **Honesty:** a shortfall is `short_s`, never hidden; an op that cannot
    reach the ask REFUSES in words (the decay law: no decay -> re-render).
    A refusal is information, not failure.
@@ -168,4 +207,8 @@ PREFERRED - arm A stays shipped; B/C buy raw loudness (raw median -20.3
 / -16.7 LUFS vs A -25.6; purchase p50 5.5 / 4.4 vs 11.4 dB) and lose the
 gate (18 / 20 of 48 PASS vs A 35; 17 defect rows vs 5). adv_hurt_heavy
 passes 9/9 on every arm; amb_tavern renders on A alone (6 honest
-refusals on B/C).
+refusals on B/C). Arm B dose (P0.3f, 0-GPU): B-lane rows 6/6 clean on seed
+25000; fired seeds repair by render -> audio_edit -> re-gate: tail fade 0.04
+(0.08 next rung, seed-sensitive - judge the result), 180 Hz tone notch
+`eq_peak fc 180 -9 q 12`, period-law seeds swap (knobs cannot manufacture a
+period).

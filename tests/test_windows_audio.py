@@ -23,6 +23,7 @@ law record is AUDIO_FORGE.md, which ships in the kit):
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -228,6 +229,21 @@ def test_the_kit_carries_no_secrets_no_weights_no_box_state():
     for p in files:
         if p.name == ".gitignore":
             continue                                    # the ignore file is the law's own list
+        if p.name == "law_teeth_drone.wav" and p.parent.name == "fixtures":
+            # THE GATE-FIXTURE LAW (2026-12-15): a gate fixture must NEVER live
+            # in the door's render output tree - the fixed-seed re-render at
+            # 90210 clobbered the drone that lived under the door's out path.
+            # So the material tooth's drone (era render s90215: 85.7 Hz, mid
+            # 0.0000) is pinned in the kit and ships with the deploy. It is
+            # audited here by HASH and size, not banned by extension: a law
+            # that bans the fixture bans the tooth that measures the law.
+            assert p.stat().st_size < 2_000_000, "the gate fixture grew past 2 MB"
+            digest = hashlib.sha256(p.read_bytes()).hexdigest()
+            assert digest == ("e0a02c886f2ef60c1f05c5945daa312948db5b15"
+                              "b04bbed64213424538d8dcce"), (
+                              "the gate fixture changed: re-pin the hash in this "
+                              "test and re-measure the material tooth first")
+            continue
         assert p.name != "agent_server.json", "box-local agent state entered the repo"
         assert p.suffix not in {".safetensors", ".ckpt", ".bin", ".pt", ".wav", ".pyc"}, (
             f"{p.name}: a binary payload does not ship in a deploy kit")
