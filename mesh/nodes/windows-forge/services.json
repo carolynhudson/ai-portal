@@ -98,7 +98,7 @@
       "health": "GET http://127.0.0.1:8092/healthz (open) + MCP POST /mcp (tools: mesh_status, node_health, node_services, node_caps, mesh_lease, lease_release, mesh_service)",
       "idle": { "policy": "idle-cheap: no timers, no polling; probes run only on request" },
       "binary": "C:\\forge\\bin\\meshd.exe (deployed by C:\\forge\\kit\\tools\\deploy_meshd.ps1 from a cargo release build of the repo tree mesh/meshd; dev lane C:\\forge\\dev\\meshd kept byte-identical)",
-      "version": "0.3.1",
+      "version": "0.3.7",
       "version_field": "healthz reports daemon version + the node's llama.cpp build (cross-node sync)",
       "logs": "C:\\forge\\logs\\meshd.out.log + meshd.err.log",
       "status": "enabled"
