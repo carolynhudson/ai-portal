@@ -1,0 +1,81 @@
+{
+  "_comment": [
+    "VOICE LANES (P1) model inventory. Plan and laws: C:\\forge\\kit\\AUDIO_FORGE.md",
+    "(lane map, VRAM law, voice weight policy). Row schema follows model_files.json:",
+    "repo + file + size_gb + why; 'dest' is the landed directory. Sizes read from the",
+    "Hugging Face tree API on 2026-12-16 (bytes), not from blogs.",
+    "VOICE LAW: every voice engine runs in its OWN venv under C:\\forge\\venv_voice\\,",
+    "started per job and stopped after - never resident, never idle-wheels, never in",
+    "the image-forge venv (numpy 2.5.4 / py3.13 / torch; MOSS pins numpy 1.26).",
+    "Weights land under C:\\forge\\voice\\models\\<engine>\\, never under the ComfyUI",
+    "models tree (these are not ComfyUI nodes). Nothing here is ever deleted:",
+    "deletion is the owner's call. The gates venv (faster-whisper small int8) is the",
+    "audition gate the P1 ladder is judged with: word recall + avg_logprob (Halo law:",
+    "recall >= 60% = PASS; voice_factory 2026-11-20) plus kit.analyze cpp/flatness/",
+    "peak/lufs on the rendered line.",
+    "Fetched by audio\\voice_fetch.py (public repos, anonymous), NOT by fetch_models.ps1.",
+    "Licences: Kokoro apache-2.0; Chatterbox MIT; MOSS-VoiceGenerator apache-2.0;",
+    "faster-whisper small MIT; fish s2-pro RESEARCH-ONLY (non-commercial) - its lanes",
+    "are marked licence-restricted in every card.",
+    "copy_from_halo rows are the owner's hand (SFTP from halo.home.lan / 192.168.1.228):",
+    "Halo already paid these bytes; this box does not re-download 11 GB to prove a path."
+  ],
+  "voice_hf": [
+    {
+      "engine": "kokoro",
+      "repo": "onnx-community/Kokoro-82M-v1.0-ONNX",
+      "file": "onnx/model.onnx",
+      "size_gb": 0.326,
+      "dest": "C:\\forge\\voice\\models\\kokoro",
+      "why": "voice-bulk: 82M STFT-style TTS, 24 kHz, CPU (onnxruntime), 54 voices; the P1 first tooth (cheapest end-to-end audition)"
+    },
+    {
+      "engine": "kokoro",
+      "repo": "onnx-community/Kokoro-82M-v1.0-ONNX",
+      "file": "voices/<voice>.bin",
+      "size_gb": 0.0005,
+      "dest": "C:\\forge\\voice\\models\\kokoro\\voices",
+      "why": "one style vector per voice (522240 B each): fetch only the voices in use (the first set: af_heart af_nova af_sky bf_emma am_michael bm_george); model_fp16.onnx (0.163 GB) / model_q8f16.onnx (0.086 GB) are the RAM-frugal variants"
+    },
+    {
+      "engine": "chatterbox",
+      "repo": "ResembleAI/chatterbox",
+      "file": "t3_mtl23ls_v3.safetensors + s3gen_v3.safetensors + ve.safetensors + conds.pt + mtl_tokenizer.json + grapheme_mtl_merged_expanded_v1.json + Cangjie5_TC.json + tokenizer.json",
+      "size_gb": 3.23,
+      "dest": "C:\\forge\\voice\\models\\chatterbox",
+      "why": "voice-clone: Multilingual V3 - t3 2.144 GB + s3gen 1.056 GB + vocoder-embed 5.7 MB; MIT, clone from ~5 s reference, [laugh]/[whisper] tags; CUDA with CPU fallback"
+    },
+    {
+      "engine": "moss-voicegenerator",
+      "repo": "OpenMOSS-Team/MOSS-VoiceGenerator",
+      "file": "(whole repo: model.safetensors 4.228 GB + modeling/processing/inference custom code + tokenizer)",
+      "size_gb": 4.30,
+      "dest": "C:\\forge\\voice\\models\\moss-voicegenerator",
+      "why": "voice-design: 1.7B, text -> timbre+emotion with NO reference clip (design a voice from words); apache-2.0; custom_code repo, isolated py3.12 venv"
+    },
+    {
+      "engine": "whisper-gate",
+      "repo": "Systran/faster-whisper-small",
+      "file": "model.bin + config.json + tokenizer.json + vocabulary.txt",
+      "size_gb": 0.49,
+      "dest": "C:\\forge\\voice\\models\\whisper-small",
+      "why": "the P0/P1 gates row: word recall + avg_logprob of every rendered line (int8, CPU ~2 GB); the audition gate's ears; MIT"
+    }
+  ],
+  "voice_copy_from_halo": [
+    {
+      "engine": "fish-s2-pro",
+      "source": "halo.home.lan (192.168.1.228): ~/voice-roleplay/checkpoints/s2-pro (11 GB bf16)",
+      "size_gb": 11.0,
+      "dest": "C:\\forge\\voice\\models\\fish-s2-pro",
+      "why": "voice-acting: best acting, richest inline tags ([whisper]/[laugh]/[pause]); RESEARCH-ONLY LICENCE (non-commercial, private lanes only); owner's hand over SFTP; the Imagilux int8 (~5.1 GB) is the CUDA fit on the 2080 Ti (vendor floor 24 GB bf16)"
+    },
+    {
+      "engine": "cosyvoice2",
+      "source": "halo.home.lan: ~/voice-roleplay vendor weights (5.8 GB)",
+      "size_gb": 5.8,
+      "dest": "C:\\forge\\voice\\models\\cosyvoice2",
+      "why": "instruct2 lane (free-text emotion/speed/volume per utterance) from the Nov 2026 roster survey; optional P1 second engine - not on the owner's picked trio, listed so the bytes are known"
+    }
+  ]
+}

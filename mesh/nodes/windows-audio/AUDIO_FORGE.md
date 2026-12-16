@@ -25,8 +25,8 @@ on-demand chat model (router id `Qwen3-30b-A3B-Instruct`) is what replaces the
 retired :8081 prose server. The 2026-12-11
 steps are **done** (task
 `ai-forge-audio-mcp` registered, 8097 gated to `192.168.1.228`), and the kit is
-merged into the portal repo as `deploy/windows-audio` (branch
-`audio-forge-kit`, not pushed - see P4 below).
+merged into the portal repo as `mesh/nodes/windows-audio` (project home,
+branch `audio-forge-home` - see P4 below).
 
 ## What it is
 
@@ -77,12 +77,12 @@ supplies the contracts and the fetchable files.
 | sfx-moss | MOSS-SoundEffect **v2.0** (1.3B DiT flow-match, 48 kHz, <=30 s, Apache-2.0) | ~11 GB bf16 / ~5.5 GB int8 | CUDA, **isolated py3.12 venv**, CLI subprocess | int8 est 6-8 GB | PENDING | P1 |
 | text-enc | t5gemma_b_b_ul2 (all SA3) | 1.19 GB | CUDA | shared | - | P0 |
 | reprompt | qwen3.5_2b_bf16 (SA3 reprompt only) | ~4 GB | CUDA | - | - | SKIPPED: contracts supply prompts |
-| voice-clone | Chatterbox Multilingual V3 / Turbo (500M / 350M, MIT, clone ~5 s, `[laugh] [whisper]` tags) | ~3.2 GB | CUDA / CPU | est 2-3.5 GB | PENDING | P1 |
-| voice-bulk | Kokoro-82M (Apache-2.0, 54 voices, 24 kHz) | 0.33 GB | CPU | ~1 GB | PENDING | P1 |
-| voice-design | MOSS-VoiceGenerator (1.7B, Apache-2.0, text -> timbre+emotion, NO reference) | 4.2 GB | CUDA | est 5 GB | Halo: 2.8 s wall/audio-s (8060S) | P1 |
+| voice-clone | Chatterbox Multilingual V3 / Turbo (500M / 350M, MIT, clone ~5 s, `[laugh] [whisper]` tags) | ~3.2 GB | CUDA (cu124 torch) / CPU | measured fits (2080 Ti, 8.4 GiB free at voice time) | **measured: 13-word line in 3.4-4.4 s wall CUDA / 20.6 s CPU (generate only)** | **P1 LIVE** (4/4 audition PASS: clones + [whisper] + [laugh]; clone reference can be any clean line, e.g. a kokoro render) |
+| voice-bulk | Kokoro-82M (Apache-2.0, 54 voices, 24 kHz) | 0.33 GB | CPU (onnxruntime) | ~1 GB | **measured RTF ~0.12: 5.5 s line in 0.65 s wall** | **P1 LIVE** (6 voices rendered; per-voice bin = (510,1,256) style table, raw flat array fails rank) |
+| voice-design | MOSS-VoiceGenerator (1.7B, Apache-2.0, text -> timbre+emotion, NO reference) | 4.3 GB (landed, audited) | CUDA (torch 2.9.1+cu128, SDPA - flash-attn wants sm_80+) | fits: 1.7B bf16 in the 8.4 GiB voice-time budget | **measured 29 s wall / ~6 s line (RTF ~4.9)** on the 2080 Ti (3.4 it/s, Turing SDPA bf16; Halo 8060S was 2.8 s/audio-s) | **P1 LIVE** (3/3 judged PASS, one via tail-fade dose; free-text DESIGN: tavern keeper, old blacksmith, court schemer) |
 | voice-acting | Fish S2-Pro INT8 (4B+0.4B, Imagilux int8 5.1 GB; **research licence, non-commercial**) | 5.1 GB | CUDA (CPU also) | est 6-8 GB (vendor floor 24 GB bf16) | Halo CPU RTF ~30 | P1 private lanes |
 | dsp | `kit\audio\kit.py` - deterministic CPU kit + analysis surface (42 ops, 46 metric gates) | 0 | CPU | ~0 | verifier: 368 gates in 25.5 s | **P0.3, P0.3b, P0.3c PASSED** |
-| gates | faster-whisper small int8 (recall, avg_logprob) + cpp/hfn/floor metrics | ~0.5 GB | CPU | ~2 GB | PENDING | P0 |
+| gates | faster-whisper small int8 (recall, avg_logprob) + cpp/hfn/floor metrics | ~0.5 GB | CPU | ~2 GB | 5.5 s line judged in ~4 s wall (batched) | **P1 LIVE** - CT2 batch law: raw whisper input MUST be 1-D float32 ((1,n) dies 'MatMul batch'; measured 2026-12-16); pins fw 1.1.1 + ct2 4.6.0 |
 
 VRAM law on this box (inherited): 11264 MiB total, ~3.3 GiB already committed
 by the desktop at idle. One GPU engine resident at a time; ComfyUI keeps
@@ -1287,16 +1287,70 @@ response.
   anything).
 * **P1** voice engines in isolated venvs (`C:\forge\venv_voice\*`), each with an
   audition gate (recall/lp/cpp). Fish lanes marked licence-restricted in cards.
-* **P4 (the merge into the portal project) DONE kit-side 2026-12-11** - the kit
-  now also lives in the portal repo `ai-portal` as **`deploy/windows-audio/`**
-  (the image forge's shape), with portal-side gates
-  (**`tests/test_windows_audio.py`: 12 tests, 0 failed** - the same file runs
-  here with the kit venv) and a portal-facing doc
-  (**`docs/AUDIO_FORGE_PROPOSAL.md`**). Branch `audio-forge-kit`, commit
-  `0070781`, **not pushed**: pushing is the portal's push gate.
+  * **P1 first tooth KOKORO LIVE 2026-12-16**: 6 voices (af_heart, af_nova,
+    af_sky, bf_emma, am_michael, bm_george) x one line, **6/6 audition PASS**
+    in `C:\forge\voice\out\p1_tooth\`. Render RTF ~0.12 (5.5 s line in
+    0.65 s wall, CPU). Corpus numbers (the laws' first accepted set):
+    recall 1.000 x6, avg_logprob -0.20..-0.25, lufs_out -16.09..-16.26 at the
+    -16 rung, true peak -1.13..-2.63, zcr 0.080-0.177 (drone gate 0.18),
+    **cpp 3.88-5.17 voiced speech -> gate law CPP_SPEECH_MAX 6.0** (unvoiced
+    whisper carries 8.2-8.4 per the SFX phonation law), hfn 0.44-0.80.
+    Lanes: `voice_synth.py` (engine venvs), `voice_audition.py` (gates venv),
+    `voice_fetch.py` + `voice_files.json` (weights lane, `--check` audits
+    disk vs manifest bytes; chatterbox rows PASS, moss row FAILs by design
+    until fetched). The two expensive laws are in the file docstrings (kokoro
+    (510,1,256) style tables; whisper 1-D input batch law).
+  * **P1 CHATTERBOX LIVE 2026-12-16** (round 2): 4/4 audition PASS in
+    `C:\forge\voice\out\p1_chatterbox\` - two clones (af_heart and
+    am_michael kokoro lines as the ~4 s references), a `[whisper]` tag line,
+    a `[laugh]` tag line. CUDA 3.4-4.4 s wall per line (CPU 20.6 s); venv
+    pins chatterbox-tts 0.1.7 + torch 2.6.0+cu124 + setuptools 80.9.0
+    (resemble-perth needs pkg_resources - the py3.13 law, memory #434).
+    **GATE v2 LAWS from the two refusals**: (1) REPAIR FIRST - a dropout row
+    (exact-zero runs >= 3 ms, an AR-engine artifact) is repaired by
+    kit.inpaint neighbour mode BEFORE judging; the fill spans ride in the
+    json as evidence. (2) THE ZCR DOSE - the voice-lane drone gate is 0.23,
+    measured between the material (clean 0.05-0.18, [laugh] fricative
+    bursts 0.214) and the drone signature (0.26); the whisper-only SFX gate
+    (0.18) stays available per call. Recall law rode the refusals honestly:
+    0.923 whisper, 0.909 laugh - both over the 0.60 floor, words intact.
+  * **P1 MOSS-VOICEGENERATOR LIVE 2026-12-16** (round 3): voice DESIGN from
+    free text, no reference clip - tavern keeper / old blacksmith / court
+    schemer rendered in `C:\forge\voice\out\p1_moss\`, judged 2 PASS + 1
+    WATCH + the WATCH repaired to PASS: the schemer's soft `truncated_end`
+    row cleared by the P0.3f tail-fade dose (`out_s 0.04`) - the dose law
+    rides from the SFX lane to the voice lane unchanged, per-row. All recall
+    1.000. Build law: **py3.12** (winget `Python.Python.3.12`, the box's
+    first second runtime), repo `C:\forge\voice\src\MOSS-TTS`
+    `pip install -e ".[torch-runtime]" --extra-index-url
+    https://download.pytorch.org/whl/cu128` pins torch 2.9.1+cu128 +
+    transformers 5.0.0 - cu128 runs on the 2080 Ti (sm_75) with CUDA True;
+    flash-attn is sm_80+ so the card's SDPA fallback is the lane (3.4 it/s,
+    RTF ~4.9). The card warns the model is SENSITIVE to decoding: the lane
+    ships the card numbers (audio_temperature 1.5, top_p 0.6, top_k 50,
+    repetition_penalty 1.1). DESIGN -> CLONE chain is now open: a designed
+    voice's render is a legal chatterbox reference clip. **PROVEN 2026-12-16
+    the same day**: `p1_chatterbox\clone_smith_designed.wav` - the designed
+    blacksmith cloned into a new scene line in 5.6 s CUDA, audition PASS with
+    recall 1.000. The forge speaks characters it INVENTED, with zero recorded
+    human audio anywhere in the chain (voice tally: 14 judged, 0 FAIL).
+* **P4 (the merge into the portal project) DONE kit-side 2026-12-11**;
+  **PROMOTED to the project home 2026-12-16 (owner decision)** - the whole
+  audio-forge project space now lives in the portal repo `ai-portal` as
+  **`mesh/nodes/windows-audio/`**, the sibling of the image forge's
+  `mesh/nodes/windows-forge/`: a first-class service a leaf node can install
+  (owner: the portal GitHub repo IS the audio forge's remote; the earlier
+  `deploy/windows-audio/` deploy copy was the true duplicate of the kit and
+  was replaced, all consumers - install, `verify_audio.ps1` drift gate,
+  `tests/test_windows_audio.py`, both docs - retargeted). Portal gates ride
+  it (**`tests/test_windows_audio.py`**, run here with the kit venv) and the
+  portal-facing docs (**`docs/AUDIO_FORGE_PROPOSAL.md`**,
+  **`docs/MESH_AUDIO_FORGE.md`**). Branch `audio-forge-home`, **pushed
+  node->halo**; halo->GitHub is the owner's push gate.
   * **Sync law (drift is the failure mode):** `C:\forge\kit` is the live source
-    (the door runs from it), `deploy/windows-audio/` is the deploy copy. After
-    any kit change: re-copy the changed file into the deploy folder, run
+    (the door runs from it), `mesh/nodes/windows-audio/` in the portal clone
+    (`C:\forge\src\ai-portal`) is the project copy. After
+     any kit change: re-copy the changed file into the project folder, run
     `parse_check.ps1` and `tests/test_windows_audio.py`. A copy that drifts
     fails a portal test, not the next box's install.
   * **The mesh registration, measured (meshd 0.3.2):** the node's mesh door

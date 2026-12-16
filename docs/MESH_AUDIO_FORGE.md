@@ -6,7 +6,7 @@ work (generation, a deterministic 51-op DSP edit lane, per-kind loudness
 and colour laws). This doc is the mesh-side registration lane: how the
 portal and any mesh node find the door, install it, and wire it to agents
 — the audio sibling of `IMAGE_FORGE_PROPOSAL.md`, with the kit's own law
-record in `deploy/windows-audio/AUDIO_FORGE.md`.
+record in `mesh/nodes/windows-audio/AUDIO_FORGE.md`.
 
 ## The door
 
@@ -83,7 +83,7 @@ keeps the static IP):
 
 ## Install on a fresh node
 
-`deploy/windows-audio` is the whole kit (door, op kit, specs, manifests,
+`mesh/nodes/windows-audio` is the whole kit (door, op kit, specs, manifests,
 suites, PS glue, law record). The executable lane is
 `install_audio_forge.ps1` — idempotent, `-CheckOnly` for the audit pass:
 

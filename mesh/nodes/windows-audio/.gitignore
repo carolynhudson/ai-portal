@@ -1,0 +1,42 @@
+# mesh/nodes/windows-audio - the audio forge project space. All text: scripts,
+# docs, contracts, the ops kit, manifests. The physics (weights, renders,
+# caches, secrets) lives on the node (C:\forge\voice, C:\forge\ComfyUI,
+# C:\forge\venv_voice) and never enters git.
+
+# Secrets. opencode.json carries the portal MCP bearer token; the door token
+# rides the harness config. Never commit either.
+opencode.json
+*_key.txt
+*.pem
+*.key
+credentials*
+
+# Binaries owned by other boxes
+*.exe
+*.dll
+*.safetensors
+*.bin
+*.gguf
+
+# Renders, caches, logs, temp
+out/
+__pycache__/
+*.pyc
+logs/
+*.log
+*.wav
+*.flac
+*.ogg
+*.mp3
+*.png
+*.jpg
+# Recorded exception: the gate fixtures (the material-tooth law).
+# audio/fixtures/law_teeth_drone.wav is the 2026-12-10 drone render
+# (seed 90215) the freeform floor law was written for; it cannot be
+# re-rendered (prompt-law era seeds land clean), and a gate fixture must
+# not live in the door's render tree (fixed-seed re-renders clobbered the
+# 90210 original). The portal test audits these bytes by sha256 + 2 MB cap.
+!audio/fixtures/*.wav
+tmp/
+.venv/
+venv/

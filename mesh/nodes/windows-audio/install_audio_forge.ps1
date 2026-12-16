@@ -1,7 +1,7 @@
 # install_audio_forge.ps1 - audio forge installer for a mesh node (idempotent).
 #
 # What this is: the executable fresh-node lane for the audio forge kit
-# (deploy/windows-audio on the portal, C:\forge\kit on the node). The prose
+# (mesh/nodes/windows-audio on the portal, C:\forge\kit on the node). The prose
 # lane is the kit README, "Steps on a fresh box"; this is the same order in
 # one command. The audio forge rides the SAME ComfyUI + venv as the image
 # forge (measured: numpy/scipy/soundfile resolve inside the ComfyUI venv; the

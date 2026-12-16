@@ -8,7 +8,7 @@ behind a firewall gate, lease-aware idle law, autostart task, and a
 `verify_*.ps1` that is the definition of done.
 
 **Status: P0 is done and measured.** The kit lives in
-`deploy/windows-audio/`; the node-side law record (`AUDIO_FORGE.md`) ships
+`mesh/nodes/windows-audio/`; the node-side law record (`AUDIO_FORGE.md`) ships
 inside it, with every phase's numbers. This doc is the portal-facing summary:
 what the door answers, what is proven, what is open. Nothing here is claimed
 without a gate that prints the measured value.
@@ -205,13 +205,13 @@ card (`audio_free`). Fetch the WAV with `GET /files/<name>`.
   free_after_s: 600}`, `state` from the door's queue, `pack: null` per the
   nullable-pack law, bench #44). Until that lands, the registry row is the
   advertisement and `mesh.place` cannot route by audio capability.
-* **P4 (open, deploy)** - a second box runs `deploy/windows-audio` from this
+* **P4 (open, deploy)** - a second box runs `mesh/nodes/windows-audio` from this
   repo (the kit's steps) and registers its own registry row; the portal learns
   two audio nodes from `node_services`.
 
 ## 6. Decisions the owner owes
 
-1. **Merge and push**: `deploy/windows-audio/`, `tests/test_windows_audio.py`
+1. **Merge and push**: `mesh/nodes/windows-audio/`, `tests/test_windows_audio.py`
    and this doc are prepared on the node's clone of `ai-portal` (remote
    `cortana@halo.home.lan:/home/cortana/ai-projects/ai-portal`). Node law:
    commit yes, push no - the push gate is the portal's.
@@ -248,10 +248,10 @@ card (`audio_free`). Fetch the WAV with `GET /files/<name>`.
 
 ## 8. Sources
 
-* `deploy/windows-audio/AUDIO_FORGE.md` - the node's law record: phases,
+* `mesh/nodes/windows-audio/AUDIO_FORGE.md` - the node's law record: phases,
   measured tables (P0.2 VRAM/wall, the 50-op character table), and the
   lessons with the runs that cost them.
-* `deploy/windows-audio/README.md` - install steps, mesh registration row,
+* `mesh/nodes/windows-audio/README.md` - install steps, mesh registration row,
   the reuse/swap list for building a NEW audio forge MCP.
 * `C:\forge\ComfyUI\output\gm_sfx\` - the 35 accepted files (every probe's
   subject); `gm_edit\<run>\` - the injection/repair evidence;

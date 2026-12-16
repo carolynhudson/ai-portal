@@ -174,13 +174,13 @@ if ($Gpu) {
 }
 
 # SYNC LAW (AUDIO_FORGE.md): C:\forge\kit is the live source, the portal repo's
-# deploy\windows-audio is the COPY, and drift must fail a gate on this node -
+# mesh\nodes\windows-audio is the COPY, and drift must fail a gate on this node -
 # not the next box's install. Compare CONTENT with line endings normalized: git
 # core.autocrlf rewrites the copies to CRLF at checkout, so a byte-hash compare
 # cries drift on identical content (measured: 10 files "drifted", 9 of them pure
 # EOL). The real drift it caught the first day: tools\audio_smoke.ps1 shipped
 # without the VRAM-pool gate fix that went into the same kit commit.
-$repoCopy = 'C:\forge\src\ai-portal\deploy\windows-audio'
+$repoCopy = 'C:\forge\src\ai-portal\mesh\nodes\windows-audio'
 if (Test-Path $repoCopy) {
     $drift = @()
     $cmp = 0

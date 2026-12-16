@@ -1,10 +1,10 @@
-"""The audio forge kit (deploy/windows-audio) ships to a box we do not
+"""The audio forge project (mesh/nodes/windows-audio) ships to a box we do not
 control, next to the image kit, and its door is what the portal drives over
 HTTP. The laws pinned here are the ones this node paid for in renders (the
 law record is AUDIO_FORGE.md, which ships in the kit):
 
   * the image kit's shell law applies verbatim (PS 5.1, pure ASCII, the
-    Language.Parser preflight) - six .ps1 files ride the same folder;
+    Language.Parser preflight) - the folder's .ps1 files ride the same law;
   * the unit of work is a WAV contract (48 kHz / PCM_16 / mono, stereo loops,
     -0.9 dBFS ceiling) plus a per-kind LUFS ladder, and a row's spec - not a
     workflow JSON - is the contract unit, because the graph is built in code;
@@ -28,7 +28,7 @@ import json
 import re
 from pathlib import Path
 
-KIT = Path(__file__).resolve().parents[1] / "deploy" / "windows-audio"
+KIT = Path(__file__).resolve().parents[1] / "mesh" / "nodes" / "windows-audio"
 
 # PS7-only syntax that Windows PowerShell 5.1 cannot parse - the same three
 # run-failure lessons as the image kit (see test_windows_forge.py).
@@ -53,6 +53,11 @@ REQUIRED = [
     "audio/accepted_corpus.json", "audio/ops_character.json",
     "audio/verify_dsp.py", "audio/verify_door.py", "audio/verify_edit.py",
     "audio/README.md",
+    # P1 voice lanes (the audition-gated factory): the manifest and the three
+    # lane drivers ship with the kit - a box that installs the SFX forge
+    # receives the voice lanes as part of the same project space.
+    "voice_files.json",
+    "audio/voice_synth.py", "audio/voice_audition.py", "audio/voice_fetch.py",
 ]
 
 
@@ -71,8 +76,8 @@ def test_the_kit_ships_every_part_of_the_forge():
 def test_the_kit_is_pure_ascii_and_5_1_safe():
     """Same law as the image kit: 5.1 reads scripts as ANSI, so a UTF-8
     em-dash arrives as mojibake, breaks quoting and cascades into parse
-    errors; and the target shell has no ternary and no '??'. Applies to the
-    six audio .ps1 files, which live in the same folder as the image kit's."""
+    errors; and the target shell has no ternary and no '??'. Applies to every
+    .ps1 in the project folder, same law as the image kit's scripts."""
     assert scripts(), "the kit has no .ps1 files"
     for ps1 in scripts():
         data = ps1.read_bytes()
