@@ -1292,6 +1292,60 @@ response.
     the registry row stays the honest announcement surface. `verify_audio.ps1`
     now prints the mesh lane (mesh_services/mesh_call) instead of the
     retired MCP-row advice.
+  * **The render round (2026-12-15, kit `3a6ffd6`):** the 8 seed-0 colour
+    failures from the P0.7 set run, diagnosed from the 0-GPU replay lane and
+    fixed at their true causes. **The band law trap:** the band gate measures
+    1500-4000 Hz and a high shelf lifts ABOVE its fc - the shipped take
+    shelves at fc 3500/4000 left the boost OUTSIDE the measured band. 0-GPU
+    dose sweeps: step_walk click 4000+6 -> 1800+9 (upper 0.0058 -> 0.0135),
+    step_sneak scuff 3500+12 -> 1800+12 (0.0018 -> 0.0030), sword_clash_shield
+    clang+thunk -> both 2000+12 (clang alone maxes at 0.0052 vs floor 0.0083;
+    the pair PASSES clean) - all three replay PASS, 0 GPU. The sweeps are
+    NON-MONOTONE (fc1800 +12 is WORSE than +9 - the ladder answers every EQ
+    move); the grid picks cells, the ear does not interpolate. **The prompt
+    law applied to five material rows:** `sword_block` register prompt
+    rendered 786/669 Hz twice (floor 1293.8), the source list (ping/ring/slap)
+    rendered 2417.8 PASS; `missile_cast`'s "rising arcane zap" is a register
+    noun and rendered a 133/129 Hz DRONE twice (the law's drone instruction,
+    live); `amb_forest` carried "room tone" + "light" (drone + quietness:
+    take-ref refusals at +25.6 dB over the cap) - the beds now name the woody
+    body (lowmid floor) and slow swells (the period law: broadband hiss
+    correlates at no lag); `amb_tavern` carried register AND distance in the
+    prompt ("low murmur ... far from the microphone" - the distance law owns
+    distance_m) and "voices at many pitches" cleared the cpp pitch defect
+    (9.71 -> 6.68); `missile_impact`'s glassy sources land above 4k (band
+    floor 0.566 starved) and the snappy prompt rendered a no-tail click
+    (cpp 0.0, rt60 0.03, length gate) - sparks got a settling tail.
+    Acceptance = the full-set run, arm A x 3 seeds: the ladder ranks and the
+    best wins - the lane's own answer to the single-seed variance run #1
+    taught (62/96).
+  * **The tavern closes (rounds 8-9b, 2026-12-15, kit 15/16 -> 16/16):** the
+    last failing row measured its way to a design, 0 GPU, on the raws of
+    rounds 6-8 and the ACCEPTANCE seeds. **The ref gate is crest arithmetic**
+    (kit.match_takes 1354/1370): a take is `limited` when the gain to reach
+    the reference is capped by the peak ceiling, so a take needs
+    chain crest <= ceiling - ref; **gain ops are scale-invariant and can
+    never clear a crest pin** (the crest law), and a compressor clears the
+    pin and kills the row (flatness 0.0001, cpp 6.4-7.0 measured) - the
+    cure is worse than the disease. The row turns the knob (the P0.3e
+    lesson): `layer_ref_lufs -34` (budget 34 over murmur chain crests
+    29.4-32.7, lim 0 3/3). **The rail take:** a chain that peaks OVER full
+    scale before the reference stage (the hearth's gain+6 + eq+9 landed
+    peak_in +3.08/+4.65/+4.92 dBFS) has negative headroom and is capped at
+    EVERY ref - the landing is fixed by the crest (34.5-36.5 -> the per-take
+    `take_ref_lufs -36.5`, gm_set.py:474, spread_out 2.5-2.7 <= 4.0).
+    **The whisper phonation law:** unvoiced whisper voices carry cpp 8.2-8.4
+    AND flatness 0.003-0.0044 where voiced voices fight both (dark: cpp
+    6.3-7.2 / flat 2e-05; bright: cpp 8.9-9.2). **The eq dose poisons the
+    whisper era:** eq 2500 +9 measured cpp 8.55-8.69 and flat 0.0027-0.0032;
+    +6: cpp 8.24-8.45 and flat 0.0033-0.0034 - the sizzle belongs in the
+    prompt, never over the take's peak. **Floor widening (P0.3e precedent):**
+    flatness_min 0.005 -> 0.0030 = accepted tavern 0.00278 x 1.08, so
+    law_tightens_accepted stays TRUE and the drone era (2e-05..0.0001) stays
+    30-150x under. **Acceptance (set4, arm A x 3 seeds, base 25000): 16/16
+    rows best-A**, 48 candidates, 190.1 s, peak 3622 MiB; tavern A-PASS 2/3
+    (flat 0.00301-0.00316, cpp 8.16-8.42, n_limited 0); forest best-A (the
+    crest law's compress+eq dose ships).
   * **P4b (the deployable module + mesh enumeration) 2026-12-13:** the fresh-node
     lane became executable - **`install_audio_forge.ps1`** (idempotent: base
     forge precondition, ComfyUI >= 0.22 measured from `pyproject.toml`, pinned

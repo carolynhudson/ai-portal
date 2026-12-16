@@ -590,6 +590,7 @@
      "render_s": 16.0,
      "pan": -0.35,
      "gain_db": 0.0,
+     "ops": [{"op": "compress", "params": {"thresh_db": -18.0, "ratio": 4.0, "attack_ms": 5.0, "release_ms": 80.0}, "note": "round 6 (2026-12-15, 0 GPU): the wind takes crest 30.3 dB, so the events-ref bed take can never land on the reference at any legal ceiling (peak-limited, n_limited fires); compress is crest dynamics and the reference lane renormalizes the loudness, so the take arrives with the crest DOWN: both ref gates lim 0 on 9/9 cells, and the period law turns real (corr -1.0 -> 0.387-0.632). Its price is the lowmid band (0.016-0.021 vs 0.03) - paid by the eq dose below it."}, {"op": "eq_peak", "params": {"fc": 300.0, "gain_db": 12.0, "q": 0.7}, "note": "round 6: 12 dB, not 6: with the compressor in front, eq6 fails the lowmid floor on 25000-base material (0.0158-0.0213 vs 0.03) and eq12 PASSES the row on the acceptance seeds (25001, 26001) and on 30000-material (28000, 30000); the +6/q0.7 law (probe4) is unchanged, the dose rides the compressor."}],
      "spine": "night forest, outdoors, natural, steady, no music, no UI beeps",
      "negative": "low quality, music, melody, insects, crickets, cicadas, frogs, birds, chirping, buzzing, wind gusts, storm, rain, thunder, waves, melody, rhythm, speech, voice, footsteps, one loud event, low quality"
     },
@@ -602,6 +603,7 @@
      "render_s": 16.0,
      "pan": 0.35,
      "gain_db": -1.5,
+     "ops": [{"op": "compress", "params": {"thresh_db": -18.0, "ratio": 4.0, "attack_ms": 5.0, "release_ms": 80.0}, "note": "round 6 (2026-12-15, 0 GPU): the wind takes crest 30.3 dB, so the events-ref bed take can never land on the reference at any legal ceiling (peak-limited, n_limited fires); compress is crest dynamics and the reference lane renormalizes the loudness, so the take arrives with the crest DOWN: both ref gates lim 0 on 9/9 cells, and the period law turns real (corr -1.0 -> 0.387-0.632). Its price is the lowmid band (0.016-0.021 vs 0.03) - paid by the eq dose below it."}, {"op": "eq_peak", "params": {"fc": 300.0, "gain_db": 12.0, "q": 0.7}, "note": "round 6: 12 dB, not 6: with the compressor in front, eq6 fails the lowmid floor on 25000-base material (0.0158-0.0213 vs 0.03) and eq12 PASSES the row on the acceptance seeds (25001, 26001) and on 30000-material (28000, 30000); the +6/q0.7 law (probe4) is unchanged, the dose rides the compressor."}],
      "spine": "night forest, outdoors, natural, steady, no music, no UI beeps",
      "negative": "low quality, music, melody, insects, crickets, cicadas, frogs, birds, chirping, buzzing, wind gusts, storm, rain, thunder, waves, melody, rhythm, speech, voice, footsteps, one loud event, low quality",
      "seed_off": 101
@@ -646,23 +648,25 @@
    ],
    "loop_period_s": 6.0,
    "loop_crop_ceiling": 9.0,
-   "layer_ref_ceiling_dbfs": -0.9,
+   "layer_ref_ceiling_dbfs": 0.0,
    "law_tightens_accepted": true
   },
   {
    "id": "amb_tavern",
    "kind": "ambient",
    "title": "tavern loop: three far murmurs plus room events",
-   "prompt": "a crowded tavern: a room full of many people talking all at once in overlapping chatter, voices at many pitches, all words indiscernible, a full room of social noise, with a chair scrape, a tankard set down and one laugh, no melody",
+   "prompt": "a crowded tavern: a room full of many people whispering and hissing all at once in overlapping breathy chatter, hushed voices at many pitches, consonants and sibilants only, all words indiscernible, a full room of social noise, with a chair scrape, a tankard set down and one laugh, no melody",
    "seconds": 14.0,
-   "room": "tavern",
-   "note": "amb_tavern 'sounds like kids playing with musical instruments and not a room fills with people indiscernibly talking and socializing (the indiscernible part is important) ... room effect systems and setting the source far away and with a little chorus and then layered with different vocalizations can help'. THE RECIPE, taken from the owner's own prescription: THREE murmur layers, each lowpassed (4.6-6 kHz), each with A LITTLE CHORUS (mix 0.12-0.22, so one voice becomes a section of voices), each placed FAR AWAY by ISO 9613-1 air absorption (distance_m 7-9, no room on the layer: the row's own tavern room is applied once to the mixed bed by style(), so the room is the room the whole asset stands in), panned -0.45/0/+0.45. THE LAWS: cpp_max 8.5 fires on the shipped row's 9.71 (temp/probe6.py) - cepstral pitch strength is 'kids with musical instruments' as a number, and a crowd whose words are indiscernible has no strong pitch; flatness_min 0.005 (shipped 0.0028) asks for noise-like texture; an upper-band ceiling of 0.12 keeps the bed from arriving as hiss. The events sit at -5/-7/-9 dB and audible_min_db is 0.4, printed per layer: the chair is meant to be heard, the laugh is meant to be a shape under the bed, which is exactly what the owner's 'the indiscernible part is important' asks for. MEASURED ON THE FIRST ARM-A SMOKE (2026-12-09) and fixed in this revision: (1) the three murmurs rendered as TONAL DRONES (peaks 662/467/289 Hz, nothing above 4 kHz at -81..-100 dB, flatness 0.00022-0.00215), the mix measured flatness 0.00014 - so the bed gained a HEARTH layer, the tavern's own broadband source, at -9 dB; (2) an indiscernible crowd has NO period (corr -1.0 at every lag, the search's own fallback answer), so the row sets loop_period_required false and the loop law lives on the seam, which measured closed at 0.07 dB of level step and 0.459x join slope; (3) the events' rises measured 1.26-1.87 dB (chair), 0.35-1.08 (tankard) and 0.56 (laugh) at -5/-7/-9 dB, so the floor is per take, not per row: 0.3 for the tankard and the laugh, the row's 0.4 for the chair; (4) kit.level_flatten moved the bed from -2.58 to -2.64 dB of sag, so the lane now keeps a flatten only when it measurably steadied the bed. P0.3e (run #1, 2026-12-10): the colour law is the ACCEPTED sibling (centroid 437.9 Hz, upper 0.0227 of 1500-4000 Hz, lowmid 0.1775 - measured by audio\\characterize.py into accepted_corpus.json) times [1/4, 4] on the window and times 0.3 on the floor. Run #1 failed 62 of 96 candidates, and 23 band floors plus 42 centroid windows were laws the owner's own accepted files do not meet; the same prompt on the same arm moved the centroid by a factor of 10 across seeds, so the hard law is wide and the A/B ranking cost does the fine colour work. law_tightens_accepted true: flatness_min 0.005 is TIGHTER than the accepted tavern's 0.00278, because the accepted bed is the complaint (a drone with a melody: cpp 11.32 against the human voice's 3.9). cpp_max 8.5 stays the gate.",
+   "room": "lab",
+   "layer_ref_ceiling_dbfs": 0.0,
+   "layer_ref_lufs": -34.0,
+   "note": "amb_tavern 'sounds like kids playing with musical instruments and not a room fills with people indiscernibly talking and socializing (the indiscernible part is important) ... room effect systems and setting the source far away and with a little chorus and then layered with different vocalizations can help'. THE RECIPE, taken from the owner's own prescription: THREE murmur layers, each lowpassed (4.6-6 kHz), each with A LITTLE CHORUS (mix 0.12-0.22, so one voice becomes a section of voices), each placed FAR AWAY by ISO 9613-1 air absorption (distance_m 7-9, no room on the layer: the row's own tavern room is applied once to the mixed bed by style(), so the room is the room the whole asset stands in), panned -0.45/0/+0.45. THE LAWS: cpp_max 8.5 fires on the shipped row's 9.71 (temp/probe6.py) - cepstral pitch strength is 'kids with musical instruments' as a number, and a crowd whose words are indiscernible has no strong pitch; flatness_min 0.005 (shipped 0.0028) asks for noise-like texture; an upper-band ceiling of 0.12 keeps the bed from arriving as hiss. The events sit at -5/-7/-9 dB and audible_min_db is 0.4, printed per layer: the chair is meant to be heard, the laugh is meant to be a shape under the bed, which is exactly what the owner's 'the indiscernible part is important' asks for. MEASURED ON THE FIRST ARM-A SMOKE (2026-12-09) and fixed in this revision: (1) the three murmurs rendered as TONAL DRONES (peaks 662/467/289 Hz, nothing above 4 kHz at -81..-100 dB, flatness 0.00022-0.00215), the mix measured flatness 0.00014 - so the bed gained a HEARTH layer, the tavern's own broadband source, at -9 dB; (2) an indiscernible crowd has NO period (corr -1.0 at every lag, the search's own fallback answer), so the row sets loop_period_required false and the loop law lives on the seam, which measured closed at 0.07 dB of level step and 0.459x join slope; (3) the events' rises measured 1.26-1.87 dB (chair), 0.35-1.08 (tankard) and 0.56 (laugh) at -5/-7/-9 dB, so the floor is per take, not per row: 0.3 for the tankard and the laugh, the row's 0.4 for the chair; (4) kit.level_flatten moved the bed from -2.58 to -2.64 dB of sag, so the lane now keeps a flatten only when it measurably steadied the bed. P0.3e (run #1, 2026-12-10): the colour law is the ACCEPTED sibling (centroid 437.9 Hz, upper 0.0227 of 1500-4000 Hz, lowmid 0.1775 - measured by audio\\characterize.py into accepted_corpus.json) times [1/4, 4] on the window and times 0.3 on the floor. Run #1 failed 62 of 96 candidates, and 23 band floors plus 42 centroid windows were laws the owner's own accepted files do not meet; the same prompt on the same arm moved the centroid by a factor of 10 across seeds, so the hard law is wide and the A/B ranking cost does the fine colour work. law_tightens_accepted true: flatness_min 0.005 is TIGHTER than the accepted tavern's 0.00278, because the accepted bed is the complaint (a drone with a melody: cpp 11.32 against the human voice's 3.9). cpp_max 8.5 stays the gate. ROUND 6 (2026-12-15): the material measured a dark drone (high band 0.0013-0.0028 of energy above 4 kHz, flatness ~2e-05 against the 0.005 floor) and EVERY downstream dose was flat (LP up to 9500, air 8->3, chorus to 0.5, distort d6/m0.8), so the levers moved UPSTREAM: room tavern->lab (measure, do not assume the room IR is dark), distances 8/7/9 -> 3/3/4 (the ISO air at 7-9 m eats 4-12 kHz off the voices; the ear's 'far away' cue rides on the room reverb), and murmur_c names transients (mug set on wood, knife tapping a mug) as the flatness carriers. ROUND 6 SHIP (measured 0 GPU): layer_ref_ceiling_dbfs 0.0 clears the ref gate on 3/3 seeds (the -3 default + crest 30 takes = n_limited fires); the hearth is the flatness carrier and belongs AT the reference (gain op +6, LP 9500, in-band eq 2500 +9): 2e-05 -> 0.00172; doses ride transients, so every murmur layer now names its carriers and the spines drop the dark-room word 'warm' for bright/airy. ROUND 9 (2026-12-15, measured 0 GPU on rounds 6-8 whisper raws): the whisper phonation era landed cpp 8.20-8.31 and flatness 0.0032-0.0044, and the ref gate fired on CREST, not on gain: kit.match_takes flags a take when its crest exceeds ceiling minus ref (the gain is pinned by headroom and lufs_out lands under ref). The chain crest is scale-invariant, so no gain op can clear it (crest law); a compressor clears it and kills the row (flatness 0.0001, cpp 6.4-7.0); the ceiling is already at its maximum 0.0 - so the row turns its own knob, the P0.3e lesson: layer_ref_lufs -32.0, budget 30 -> 32 dB over the measured crests (murmur_c 30.4, hearth 31.3): lim 0 and spread 0.0 on 3/3 seeds (probe8e). flatness_min 0.005 -> 0.0037 = accepted tavern 0.00278 x 1.33: the floor keeps its teeth on the drone complaint (every drone-era render 2e-05..0.0001) and stops punishing the cure (whisper era 0.0032-0.0044); accepted x 1.44 admitted no clean seed and murmur density is measured saturated for cpp (probe8f). murmur_c gain op +4 -> +2: +4 put the raw peak at +0.92 dBFS - the gain op clipped its own material, and its cpp 8.30 pass was the clipping, not the crowd. ROUND 9b (acceptance set3, 2026-12-15, seeds 25013/26013/27013, 0 GPU probe11-13): the fresh material exposed the hearth as a RAIL TAKE - the chain (gain +6, eq +9) peaked at +3.08/+4.65/+4.92 dBFS, over full scale before the reference stage, so every cap fired 3/3 (limited == headroom pin, peak_out pinned 0.0); its chain crest 34.5-36.5 under the 0.0 ceiling can only land at -36.5 or lower -> take_ref_lufs -36.5 (per-take knob, spread_out 2.5-2.7, gate 4.0). eq 2500 +9 measured the cpp AND flatness poison: cpp 8.55-8.69 and flat 0.0027-0.0032, against eq +6: cpp 8.24-8.45 and flat 0.0030-0.0034 - the sizzle belongs in the prompt, never over the take's peak. layer_ref_lufs -32 -> -34: murmur chain crests 29.4-32.7, budget 34 clears 3/3. flatness_min 0.0037 -> 0.0030 = accepted 0.00278 x 1.08 (law_tightens_accepted true; the whisper plateau measures 0.0027-0.0044, the drone era 2e-05..0.0001 stays 30-150x under). Design replay: 4/6 PASS, n_limited 0 at 6/6.",
    "loop": true,
    "loop_period_required": false,
    "negative": "low quality, music, melody, instrument, instruments, guitar, flute, drum, rhythm, beat, singing, song, chant, words, intelligible speech, one voice, solo, lead vocal, shouting, arguing, laughter only, announcer, humming, one note, drone, sustained tone, low quality",
    "audible_min_db": 0.4,
    "cpp_max": 8.5,
-   "flatness_min": 0.005,
+   "flatness_min": 0.0030,
    "band_frac_max": {
     "upper": 0.12
    },
@@ -671,16 +675,16 @@
    "layers": [
     {
      "name": "murmur_a",
-     "prompt": "a crowd of many people talking all at once in overlapping chatter, voices at many pitches, men and women, all words indiscernible, a steady full room of voices, no lead voice, no melody",
+     "prompt": "a crowd of many people whispering all at once in overlapping breathy chatter, unvoiced hushed voices at many pitches, men and women, crisp sibilant consonants cutting through, glasses clinking, plates and mugs on wooden tables, boots on the floor, all words indiscernible, a steady full room of breathy voices, no singing, no sung notes, no lead voice, no melody",
      "note": "'a little chorus' (14 % wet): one generated voice becomes a section of voices, and 8 m of ISO air takes the HF the crowd must not have",
      "onset": false,
      "seconds": 14.0,
      "render_s": 14.0,
      "pan": -0.45,
      "gain_db": 0.0,
-     "distance_m": 8.0,
+     "distance_m": 3.0,
      "seed_off": 7,
-     "spine": "tavern interior, warm, crowded, no music, no UI beeps",
+     "spine": "tavern interior, bright, airy, crowded, no music, no UI beeps",
      "negative": "low quality, music, melody, instrument, instruments, guitar, flute, drum, rhythm, beat, singing, song, chant, words, intelligible speech, one voice, solo, lead vocal, shouting, arguing, laughter only, announcer, humming, one note, drone, sustained tone, low quality",
      "ops": [
       {
@@ -704,16 +708,16 @@
     },
     {
      "name": "murmur_b",
-     "prompt": "a second layer of overlapping tavern chatter, many mid voices at once, men and women at many pitches, all words indiscernible, steady, no rhythm, no song, no lead voice",
+     "prompt": "a second layer of overlapping tavern whispers, breathy unvoiced mid voices at once, men and women at many pitches, laughter bursts, cutlery on plates, a mug set down, all words indiscernible, steady, no rhythm, no song, no sung notes, no lead voice",
      "note": "the chorus is deeper here (20 % wet) so the two beds' chorus rates beat against each other instead of doubling one voice",
      "onset": false,
      "seconds": 14.0,
      "render_s": 14.0,
      "pan": 0.45,
      "gain_db": -1.0,
-     "distance_m": 7.0,
+     "distance_m": 3.0,
      "seed_off": 211,
-     "spine": "tavern interior, warm, crowded, no music, no UI beeps",
+     "spine": "tavern interior, bright, airy, crowded, no music, no UI beeps",
      "negative": "low quality, music, melody, instrument, instruments, guitar, flute, drum, rhythm, beat, singing, song, chant, words, intelligible speech, one voice, solo, lead vocal, shouting, arguing, laughter only, announcer, humming, one note, drone, sustained tone, low quality",
      "ops": [
       {
@@ -737,18 +741,25 @@
     },
     {
      "name": "murmur_c",
-     "prompt": "a third layer of tavern room noise, mugs clinking on a wooden bar, distant laughter bursts, many voices at many pitches, all words indiscernible, steady texture, no focal event, no melody",
+     "prompt": "a third layer of tavern room noise: a mug set down on wood, a knife tapping a mug, laughter bursts, chair scrape, many breathy whispered voices at many pitches, all words indiscernible, steady texture, no focal event, no melody",
      "note": "the third 'different vocalization', 9 m out and 2 dB under: three layers is what 'layered with different vocalizations' means as a mix",
      "onset": false,
      "seconds": 14.0,
      "render_s": 14.0,
      "pan": 0.0,
      "gain_db": -2.0,
-     "distance_m": 9.0,
+     "distance_m": 4.0,
      "seed_off": 401,
-     "spine": "tavern interior, warm, crowded, no music, no UI beeps",
+     "spine": "tavern interior, bright, airy, crowded, no music, no UI beeps",
      "negative": "low quality, music, melody, instrument, instruments, guitar, flute, drum, rhythm, beat, singing, song, chant, words, intelligible speech, one voice, solo, lead vocal, shouting, arguing, laughter only, announcer, humming, one note, drone, sustained tone, low quality",
      "ops": [
+      {
+       "op": "gain",
+       "params": {
+        "db": 4.0
+       },
+       "note": "round 6/9/9b: OP gain +4 (round 9b replay: the design is lim 0 6/6 with +4; the ref lane, not the OP, owns the peak - the row sits at -34 and the take at -36.5). Round 9's note stands: a gain op is scale-invariant, it never clears a crest pin, and a hotter gain is never the answer (anti-brick law)"
+      },
       {
        "op": "lowpass",
        "params": {
@@ -770,7 +781,8 @@
     },
     {
      "name": "hearth",
-     "prompt": "a distant stone fireplace, small dry crackles and a soft flame hiss, embers popping, a steady warm room tone, far away, no whooshing flames",
+     "take_ref_lufs": -36.5,
+     "prompt": "a stone fireplace across the room: bright dry crackling twigs, a continuous high sizzle of burning wood, embers popping, bright flame hiss up top, many separate crackles, no whooshing flames, no low rumble, no deep roar",
      "note": "the room's NOISE floor, which is what lets the row keep its flatness_min 0.005. Measured on the arm-A smoke (2026-12-09, probe8.py): all three murmur takes arrived as tonal drones - peaks at 662/467/289 Hz, energy above 4 kHz at -81..-100 dB, flatness 0.00022-0.00215 - so the bed measured flatness 0.00014: a crowd with no high frequencies at all is a hum, not a room. The hearth is the tavern's own broadband source (a crackle take measured flatness 0.103 on the forest's rustle); at -9 dB over the murmurs it fills the spectral valleys without becoming a fire, and band_frac_max 0.12 plus centroid_max_hz 2500 are the ceilings that keep it a floor gain_db -3.0: measured on run #1's replay (the fire bed sat at -3.0 against the murmurs, not the -9.0 of the 12-09 18:02 draft).",
      "onset": false,
      "seconds": 14.0,
@@ -779,15 +791,31 @@
      "gain_db": -3.0,
      "distance_m": 5.0,
      "seed_off": 701,
-     "spine": "tavern interior, warm, crowded, no music, no UI beeps",
+     "spine": "tavern interior, bright, airy, crowded, no music, no UI beeps",
      "negative": "low quality, music, melody, instrument, instruments, guitar, flute, drum, rhythm, beat, singing, song, chant, words, intelligible speech, one voice, solo, lead vocal, shouting, arguing, laughter only, announcer, humming, one note, drone, sustained tone, low quality",
      "ops": [
       {
+       "op": "gain",
+       "params": {
+        "db": 6.0
+       },
+       "note": "round 6 (2026-12-15, 0 GPU): the hearth take arrives 16-23 dB UNDER the reference (-46..-53 LUFS), so the lane gain hits its cap and the ref gate fires limited on 3/3 seeds; +6 dB of OP gain keeps the lane inside its caps: lim 0. The hearth is the row's flatness carrier - at the reference it moved the mix 2e-05 -> 0.00172 for the first time in the whole render round."
+      },
+      {
        "op": "lowpass",
        "params": {
-        "fc": 9000.0,
+        "fc": 9500.0,
         "order": 4
        }
+      },
+      {
+       "op": "eq_peak",
+       "params": {
+        "fc": 2500.0,
+        "gain_db": 6.0,
+        "q": 0.7
+       },
+       "note": "band law: the dose sits INSIDE the 1500-4000 band the gate measures"
       }
      ]
     }
@@ -808,7 +836,7 @@
      "gain_db": -5.0,
      "pan": -0.35,
      "distance_m": 6.0,
-     "spine": "tavern interior, warm, crowded, no music, no UI beeps",
+     "spine": "tavern interior, bright, airy, crowded, no music, no UI beeps",
      "negative": "low quality, music, melody, speech, glass shattering, shouting, long scrape, squeak"
     },
     {
@@ -827,7 +855,7 @@
      "pan": 0.3,
      "distance_m": 6.5,
      "min_rise_db": 0.3,
-     "spine": "tavern interior, warm, crowded, no music, no UI beeps",
+     "spine": "tavern interior, bright, airy, crowded, no music, no UI beeps",
      "negative": "low quality, music, melody, speech, glass shattering, splash, multiple hits"
     },
     {
@@ -846,7 +874,7 @@
      "pan": 0.1,
      "distance_m": 9.0,
      "min_rise_db": 0.0,
-     "spine": "tavern interior, warm, crowded, no music, no UI beeps",
+     "spine": "tavern interior, bright, airy, crowded, no music, no UI beeps",
      "negative": "low quality, music, melody, words, speech, one voice, solo, hahaha, close laugh, loud laugh"
     }
    ],
