@@ -38,6 +38,9 @@ def lanes(monkeypatch):
             return v() if callable(v) else (fallback if v is None else v)
 
         monkeypatch.setattr(meshstatus.meshhub, "nodes", lambda: hub if hub is not None else [])
+        # The secrets-store card probes the vault on page render (finding
+        # #85 lane): inject it too, so "all probes injected" stays true.
+        monkeypatch.setattr(meshstatus.meshhub, "listing", lambda: [])
         monkeypatch.setattr(meshstatus, "_router",
                             lambda: val(router, {"ok": False, "error": "not probed (test)"}))
         monkeypatch.setattr(meshstatus, "_forge",
@@ -171,6 +174,7 @@ def test_leaf_in_bundle_and_page(client, lanes, monkeypatch):
     r = client.get("/mesh")
     assert "node leaf:" in r.text and "expires in 3.2 h" in r.text
     assert "ms-warn" in r.text  # <6h paints the countdown amber
+    assert "Secrets store" in r.text  # vault card renders with the page (finding #85 lane)
 
 
 def test_leaf_degraded_text_renders(client, lanes, monkeypatch):

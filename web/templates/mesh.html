@@ -1,8 +1,11 @@
 {# mesh.status (MESH_HARNESS_PLAN P2): the mesh's cards on one page,
-   read-only by construction. Server-rendered: the page has NO script at
-   all; the only control is a re-probe link. Every lane shows its own
-   truth, including "down, with the reason". The forge-router row names
-   where the ONE-token came from: hub vs file -- the cutover visible. #}
+   read-only by construction -- with ONE exception (finding #85): the
+   secrets-store card carries the owner's confirm-gated vault lane
+   (browser dialog + body confirm + server re-check; values never echo,
+   the audit names records and sizes only). Server-rendered: the page's
+   script exists for that lane alone. Every lane shows its own truth,
+   including "down, with the reason". The forge-router row names where
+   the ONE-token came from: hub vs file -- the cutover visible. #}
 {% extends "base.html" %}
 {% block title %}Mesh · HALO{% endblock %}
 {% block body %}
@@ -23,6 +26,14 @@
 .ms-list li{padding:2px 0;overflow-wrap:anywhere}
 .ms-tok{font-size:.8rem;color:var(--mut)}
 .ms-refresh{font-size:.85rem}
+.ms-in{font:inherit;font-size:.85rem;padding:4px 6px;min-width:0;max-width:100%;
+  border:1px solid var(--line);border-radius:4px;background:var(--bg,#fff)}
+.ms-btn{font:inherit;font-size:.8rem;padding:4px 10px;border:1px solid var(--line);
+  border-radius:4px;background:var(--bg,#fff);cursor:pointer}
+.ms-btn.warn{color:#8a1f1f}
+.ms-put{display:grid;gap:6px;margin-top:8px}
+.ms-put textarea{min-height:56px;resize:vertical}
+.ms-act{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px}
 </style>
 
 <div class="card">
@@ -111,5 +122,82 @@
     <p class="ms-err">{{ b.forge_router.error }}{% if b.forge_router.url %} ({{ b.forge_router.url }}, token: {{ b.forge_router.token_src }}){% endif %}</p>
   {% endif %}
 </div>
+
+<div class="card">
+  <h3><span class="ms-dot {% if b.secrets.ok %}ok{% else %}bad{% endif %}"></span>Secrets store (hub · zero-knowledge)</h3>
+  {% if b.secrets.ok %}
+    {% for s in b.secrets.secrets %}
+    <div class="ms-row"><span class="ms-name">{{ s.name }}</span>
+      <span class="ms-facts">{{ s.kind }} · {{ s.size }} B · to
+        {{ s.recipients | join(',') if s.recipients else 'self' }} · {{ s.ago }} ago</span>
+      <span class="ms-act">
+        <input class="ms-in" id="sh-{{ s.name }}" size="14" placeholder="share to…" autocomplete="off">
+        <button class="ms-btn" onclick="secShare('{{ s.name }}', document.getElementById('sh-{{ s.name }}'))">share</button>
+        <button class="ms-btn warn" onclick="secRm('{{ s.name }}')">delete</button>
+      </span>
+    </div>
+    {% endfor %}
+    {% if not b.secrets.secrets %}<p class="ms-err">store empty</p>{% endif %}
+  {% else %}
+    <p class="ms-err">vault unreachable: {{ b.secrets.error }}</p>
+  {% endif %}
+  <div class="ms-put">
+    <input class="ms-in" id="sec-name" placeholder="record name (forge-key)" autocomplete="off">
+    <div class="ms-act">
+      <select class="ms-in" id="sec-kind"><option value="secret">secret</option><option value="blob">blob</option></select>
+      <input class="ms-in" id="sec-rcpt" size="18" autocomplete="off"
+        placeholder="nodes: {% if b.secrets.nodes %}{{ b.secrets.nodes | join(',') }}{% else %}self only if blank{% endif %}">
+    </div>
+    <textarea class="ms-in" id="sec-val" placeholder="value — encrypts in meshctl, never echoed back"
+      autocomplete="off" spellcheck="false"></textarea>
+    <div class="ms-act"><button class="ms-btn" onclick="secPut()">store in vault</button>
+      <span class="ms-facts" id="sec-out"></span></div>
+  </div>
+  <div class="ms-facts">meshctl encrypts client-side; the Pi pair stores age ciphertext only.
+    Issuing credentials stays a portal-owner act; mutations need your confirm, checked server-side.
+    The audit names records, recipients, sizes — never values.</div>
 </div>
+</div>
+
+<script>
+async function sj(url, opts){
+  const r = await fetch(url, Object.assign({credentials:'same-origin'}, opts || {}));
+  let d = null; try { d = await r.json(); } catch (e) {}
+  return {ok: r.ok, d: d};
+}
+function secOut(m){ document.getElementById('sec-out').textContent = m; }
+function secFail(r){
+  const d = r.d && r.d.detail;
+  secOut(typeof d === 'string' ? d : (d ? JSON.stringify(d.why || d) : 'refused'));
+}
+async function secPut(){
+  const name = document.getElementById('sec-name').value.trim();
+  const val  = document.getElementById('sec-val').value;
+  const kind = document.getElementById('sec-kind').value;
+  const rcpt = document.getElementById('sec-rcpt').value.trim();
+  if(!name || !val){ secOut('name and value are both required'); return; }
+  if(!confirm(`Store "${name}" (${val.length} B, ${kind}) in the hub vault?\n`
+    + `Ciphertext lands on the Pi pair; who can decrypt: ${rcpt || 'self only'}.`)) return;
+  const r = await sj('/api/mesh/secrets/put', {method:'POST', headers:{'content-type':'application/json'},
+    body: JSON.stringify({confirm:true, name, kind, recipients: rcpt, value: val})});
+  document.getElementById('sec-val').value = '';
+  if(r.ok){ secOut(`stored ${name} (${r.d.bytes} B, to ${(r.d.recipients||[]).join(',')})`);
+    setTimeout(()=>location.reload(), 900); }
+  else secFail(r);
+}
+async function secRm(name){
+  if(!confirm(`Delete "${name}" from the hub vault?\nNodes that already fetched their copy keep it.`)) return;
+  const r = await sj('/api/mesh/secrets/rm', {method:'POST', headers:{'content-type':'application/json'},
+    body: JSON.stringify({confirm:true, name})});
+  if(r.ok){ secOut(`deleted ${name}`); setTimeout(()=>location.reload(), 900); } else secFail(r);
+}
+async function secShare(name, el){
+  const rcpt = el.value.trim();
+  if(!rcpt){ secOut('share needs recipient node names'); return; }
+  if(!confirm(`Re-encrypt "${name}" so exactly ${rcpt} can decrypt?\nEarlier recipients lose access.`)) return;
+  const r = await sj('/api/mesh/secrets/share', {method:'POST', headers:{'content-type':'application/json'},
+    body: JSON.stringify({confirm:true, name, recipients: rcpt})});
+  if(r.ok){ secOut(`shared ${name} to ${rcpt}`); setTimeout(()=>location.reload(), 900); } else secFail(r);
+}
+</script>
 {% endblock %}

@@ -38,6 +38,7 @@ from .core import (
     agents,
     agentconfig,
     llamakey,
+    meshhub,
     meshllama,
     meshllm,
     meshplace,
@@ -259,6 +260,33 @@ class MeshRejectBody(BaseModel):
     """Delete one quarantined mesh write. `confirm` because a delete removes
     what a peer's session recorded — the owner's call, made deliberately."""
     id: int
+    confirm: bool = False
+
+
+class MeshSecretPutBody(BaseModel):
+    """Store one secret in the hub (meshctl encrypts client-side; the hub
+    keeps age ciphertext only). `confirm` because this writes the mesh's
+    credential store — the owner's word, re-checked server-side; the value
+    rides this request once and is never echoed back."""
+    name: str
+    value: str
+    kind: str = "secret"
+    recipients: str = ""
+    confirm: bool = False
+
+
+class MeshSecretRmBody(BaseModel):
+    """Delete one hub record. `confirm` because a delete removes a
+    credential peers can fetch."""
+    name: str
+    confirm: bool = False
+
+
+class MeshSecretShareBody(BaseModel):
+    """Owner re-designation (client-side re-encrypt for new recipients).
+    `confirm` because changing who-can-decrypt IS the grant."""
+    name: str
+    recipients: str
     confirm: bool = False
 
 
@@ -2016,6 +2044,106 @@ def create_app() -> FastAPI:
             raise HTTPException(status_code=404, detail=f"no memory {body.id}")
         return {"ok": True, "id": body.id}
 
+    # --------------------------------------- mesh secrets store (owner lane)
+    # The hub is a zero-knowledge vault: meshctl encrypts client-side and
+    # the Pi pair stores age ciphertext only (meshhub.py, MESH_HUB_DESIGN).
+    # The store was hand-run meshctl only (finding #85: no portal lane to
+    # add a secret). These routes are that lane: the browser dialog plus
+    # the body's confirm are the approval (mesh mutation law, re-checked
+    # server-side); the audit names records, recipients and sizes, NEVER
+    # values; the value rides one request and is never echoed.
+
+    _SECRET_NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
+    _SECRET_MAX = 65536
+
+    def _secrets_bundle() -> dict:
+        try:
+            rows = meshhub.listing()
+            for s in rows:
+                s["ago"] = _ago(max(0.0, (time.time() - (s.get("updated") or 0)) / 3600))
+            return {"ok": True, "secrets": rows,
+                    "nodes": sorted(n.get("name", "") for n in meshhub.nodes())}
+        except Exception as exc:  # noqa: BLE001 - total: the card renders the reason
+            return {"ok": False, "secrets": [], "nodes": [], "error": str(exc)[:200]}
+
+    def _secret_rcpts(csv: str) -> list[str]:
+        rcpt = [x.strip() for x in csv.split(",") if x.strip()]
+        for r in rcpt:
+            if not _SECRET_NAME.match(r):
+                raise HTTPException(status_code=422,
+                                    detail=f"recipient {r!r} is not a node name (lowercase, digits, dashes)")
+        return rcpt
+
+    @app.get("/api/mesh/secrets")
+    def api_mesh_secrets(_=Depends(_require_auth)):
+        """Names, kinds, sizes, recipients - metadata only; values never leave the vault here."""
+        return _secrets_bundle()
+
+    @app.post("/api/mesh/secrets/put")
+    def api_mesh_secret_put(body: MeshSecretPutBody, _=Depends(_require_auth)):
+        if not body.confirm:
+            raise HTTPException(status_code=409,
+                                detail="storing a secret needs confirm=true: the owner's word, checked server-side")
+        name = body.name.strip()
+        if not _SECRET_NAME.match(name):
+            raise HTTPException(status_code=422,
+                                detail="name: lowercase letters, digits, dashes; 1-64 chars")
+        data = (body.value or "").encode("utf-8")
+        if not data:
+            raise HTTPException(status_code=422,
+                                detail="empty value: an empty secret is a mistake, not a store")
+        if len(data) > _SECRET_MAX:
+            raise HTTPException(status_code=422,
+                                detail=f"value is {len(data)} B; this store keeps secrets, max {_SECRET_MAX} B")
+        kind = body.kind if body.kind in ("secret", "blob") else "secret"
+        rcpt = _secret_rcpts(body.recipients)
+        try:
+            meshhub.put(name, data, recipients=rcpt or None, kind=kind)
+        except meshhub.MeshHubError as exc:
+            # meshctl redacts its own errors; no payloads land in the audit.
+            db.event("portal", "mesh-secret-put", f"name={name} bytes={len(data)} ok=False")
+            raise HTTPException(status_code=502, detail=str(exc)[:200])
+        db.event("portal", "mesh-secret-put",
+                 f"name={name} kind={kind} bytes={len(data)} "
+                 f"recipients={','.join(rcpt) if rcpt else 'self'} ok=True")
+        return {"ok": True, "name": name, "bytes": len(data), "kind": kind,
+                "recipients": rcpt or ["self"]}
+
+    @app.post("/api/mesh/secrets/rm")
+    def api_mesh_secret_rm(body: MeshSecretRmBody, _=Depends(_require_auth)):
+        if not body.confirm:
+            raise HTTPException(status_code=409,
+                                detail="deleting a stored secret needs confirm=true")
+        name = body.name.strip()
+        if not _SECRET_NAME.match(name):
+            raise HTTPException(status_code=422, detail="name: lowercase letters, digits, dashes; 1-64 chars")
+        try:
+            meshhub.rm(name)
+        except meshhub.MeshHubError as exc:
+            db.event("portal", "mesh-secret-rm", f"name={name} ok=False")
+            raise HTTPException(status_code=502, detail=str(exc)[:200])
+        db.event("portal", "mesh-secret-rm", f"name={name} ok=True")
+        return {"ok": True, "name": name}
+
+    @app.post("/api/mesh/secrets/share")
+    def api_mesh_secret_share(body: MeshSecretShareBody, _=Depends(_require_auth)):
+        if not body.confirm:
+            raise HTTPException(status_code=409,
+                                detail="re-sharing a secret needs confirm=true: recipients ARE the grant")
+        name = body.name.strip()
+        if not _SECRET_NAME.match(name):
+            raise HTTPException(status_code=422, detail="name: lowercase letters, digits, dashes; 1-64 chars")
+        rcpt = _secret_rcpts(body.recipients)
+        if not rcpt:
+            raise HTTPException(status_code=422, detail="share needs at least one recipient node")
+        try:
+            meshhub.share(name, rcpt)
+        except meshhub.MeshHubError as exc:
+            db.event("portal", "mesh-secret-share", f"name={name} recipients={','.join(rcpt)} ok=False")
+            raise HTTPException(status_code=502, detail=str(exc)[:200])
+        db.event("portal", "mesh-secret-share", f"name={name} recipients={','.join(rcpt)} ok=True")
+        return {"ok": True, "name": name, "recipients": rcpt}
+
     # --------------------------------------- workroom (W0-lite, COLLAB_PROPOSAL)
     # Benches are project workspaces, posts are the work (note/report/finding/
     # question/answer/patch/log). Remote agents post through the door
@@ -2105,6 +2233,7 @@ def create_app() -> FastAPI:
         b = meshstatus.bundle(force=refresh)
         b["at_str"] = time.strftime("%H:%M:%S", time.localtime(b.get("at") or 0))
         b["keyaudit"] = llamakey.bundle(force=refresh)
+        b["secrets"] = _secrets_bundle()
         return templates.TemplateResponse(request, "mesh.html", {"b": b})
 
     # ------------------------------------------------ mesh.place (P3, read-only)
