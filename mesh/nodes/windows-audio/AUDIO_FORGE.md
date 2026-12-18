@@ -1334,6 +1334,71 @@ response.
     blacksmith cloned into a new scene line in 5.6 s CUDA, audition PASS with
     recall 1.000. The forge speaks characters it INVENTED, with zero recorded
     human audio anywhere in the chain (voice tally: 14 judged, 0 FAIL).
+  * **P1 WEIGHT LANES 2026-12-17** (owner greenlight "go for p2.5 + pull the
+    two voice models"): `fish-s2-pro` 6.96 GB (10 files, `Imagilux/fishaudio-s2-pro`,
+    int8_convrot, fish-audio-research licence - private lanes only) and
+    `cosyvoice2` 4.86 GB (18 files, `FunAudioLLM/CosyVoice2-0.5B`, apache-2.0)
+    landed by the hub lane (hf CLI, the owner's own token on this box - no
+    vault-token sharing). The paid law: `iic/CosyVoice2-0.5B` **does not exist
+    on the hub** - the vendor READMEs name the iic ids; the public canonical
+    repo is `FunAudioLLM/...`, and `Imagilux/fishaudio-s2-pro` is the ungated
+    int8 mirror of a licence-gated research repo (no login, licence stated in
+    the repo card). `voice_files.json` rows carry repo/files/license, and
+    `voice_fetch.py --check` now AUDITS a copy_from_halo row that carries a
+    `files` list (this box paid those bytes) instead of printing the owner's-hand
+    note: 34 rows audited, **0 FAIL**. Engines unbuilt (weights on disk only).
+* **P2.5 THE MUSIC LANE LIVE 2026-12-17** (owner greenlight; plan
+  `C:\forge\music\spike\PLAN_P25.md`, spike bench #90): pattern in, gated WAV
+  out, through the audio door - three tools on the same door as the SFX and
+  voice lanes: `music_render`, `music_sample_register`, `music_samples`
+  (18 tools total). The renderer is Node 26 + pinned strudel
+  (`@strudel/core 1.3.0`, `mini 1.3.0`, `webaudio 1.4.0`,
+  `node-web-audio-api 2.3.0`) in `kit\music\` (git-tracked; `node_modules` is
+  a junction to `C:\forge\music` so the npm output stays out of history),
+  spawned per job by the door with the ABSOLUTE node path (agent shells have
+  no PATH) under `MUSIC_LOCK` - pure CPU, no lease, no VRAM.
+  * **The loudness law of this lane: the renderer is RAW, the door owns the
+    number.** Manual mode emits float32 WAV on purpose - the raw beat measured
+    **+5.4 dBFS peak**, which int16 would clamp before anyone could measure it.
+    The door chain, measured end to end: repair ladder (judge -> declip /
+    declick / inpaint by the NAMED hard kind, re-judge, max 3 rounds) -> loop
+    close -> compressor -> `mix_level(-16.0, -0.9)` -> `true_peak_limit` ->
+    gates. Chain order law: **the loop closes BEFORE the gain** (cropping to a
+    period changes what plays, so the loudness lands on the material the game
+    loops), and repair runs before both.
+  * **`kit.drc` is a MEASUREMENT, not a compressor** (the first probe invented
+    an op and the door died honestly). The op is `compress`, and the drum dose
+    is real: a kick/hat grid arrives at crest 18.6 dB and landing -16 LUFS
+    under the -0.9 ceiling needs crest <= 15.1, so the compressor is ON by
+    default (3:1 at -18 dB, knee 6); `comp:false` opts out for atmosphere and
+    beds. `comp_report.range_in/range_out` (the drc numbers) ride in the
+    receipt: the dynamic range paid for the loudness, per job.
+  * **The kit's click law does not own percussion** (`_music_hard`): on this
+    lane the z arm fires on the product - a kick's onset measured z 270.1 at
+    slew 1.10, a 100 Hz saw's edge z 2565.8 at slew 1.00, declicking them eats
+    the drums. The lane fails a `click` row only at the gross arm's own floor,
+    **slew >= 1.9** (injected clicks measure 2.0, the accepted SFX corpus tops
+    at 1.983); under the line the row travels as evidence. The severity law,
+    applied to a lane - not a new number.
+  * **The inpaint law needs a MASK** - `zero_runs` names a dropout and `inpaint`
+    repairs spans; inpaint with no spans is a no-op that logged `inpaint` and
+    shipped the zeros (measured on the first loop render). `zero_runs` now
+    returns the mask (`spans`, start/end/ms) so the repair sees exactly what
+    the judge saw.
+  * **The offline law is enforced at the door by NAME**: CDN sample-pack names
+    (bd, sn, hh, ...) are refused; the offline vocabulary is the built-in
+    kick/snare/hat, registered synths (saw, sine), and registered forge
+    samples. An instrument suffix is SEMITONES (`smith:2` = playbackRate
+    2^(2/12)); the smith instrument is the P1 designed blacksmith clone
+    (7.92 s, measured at registration). mini 1.3 grammar (memory #443): bare
+    names parse (`kick*4`, `[a, b]*2`), method calls (`.gain(0.5)`, `.room(4)`)
+    are parse errors in this build, so every FX rides in the spec.
+  * **E2E through the mesh door** (`mesh_call door=rainbowblock/audio-mcp`),
+    2026-12-17: beat (kick/hat/snare/smith:2 + delay bus) **PASS 5/5**,
+    strudel saw bed **PASS 5/5**, loop **PASS 7/7** (loop_wrap 3.23 dB,
+    loop_sag +0.24 dB) - all land -16.0 LUFS, true peak -1.15..-5.87, 0 clips,
+    0 hard rows; wall 1.1-2.6 s per render. The first three renders FAILED on
+    the click row and the cure is recorded above.
 * **P4 (the merge into the portal project) DONE kit-side 2026-12-11**;
   **PROMOTED to the project home 2026-12-16 (owner decision)** - the whole
   audio-forge project space now lives in the portal repo `ai-portal` as

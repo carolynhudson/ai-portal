@@ -106,8 +106,18 @@ def main():
             if not check_row(r):
                 fails += 1
         for r in json.loads(MANIFEST.read_text(encoding="utf-8"))["voice_copy_from_halo"]:
-            print("note copy_from_halo %-18s owner's hand (SFTP halo.home.lan): %s"
-                  % (r["engine"], r["why"][:70]))
+            if r.get("files"):
+                # A copy_from_halo row that carries a `files` list was PAID FOR by
+                # this box (the halo SFTP set never landed; the hub lane bought the
+                # bytes 2026-12-17). An owner-hand row is a note; a bought row gets
+                # the same per-file audit as a voice_hf row, bytes and all.
+                rr = dict(r)
+                rr["file"] = " + ".join(f["path"] for f in r["files"])
+                if not check_row(rr):
+                    fails += 1
+            else:
+                print("note copy_from_halo %-18s owner's hand (SFTP halo.home.lan): %s"
+                      % (r["engine"], r["why"][:70]))
         print("%d FAIL rows" % fails)
         return 1 if fails else 0
     sel = [r for r in rows if r["engine"] == args.engine]

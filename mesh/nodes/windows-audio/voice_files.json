@@ -1,81 +1,202 @@
 {
-  "_comment": [
-    "VOICE LANES (P1) model inventory. Plan and laws: C:\\forge\\kit\\AUDIO_FORGE.md",
-    "(lane map, VRAM law, voice weight policy). Row schema follows model_files.json:",
-    "repo + file + size_gb + why; 'dest' is the landed directory. Sizes read from the",
-    "Hugging Face tree API on 2026-12-16 (bytes), not from blogs.",
-    "VOICE LAW: every voice engine runs in its OWN venv under C:\\forge\\venv_voice\\,",
-    "started per job and stopped after - never resident, never idle-wheels, never in",
-    "the image-forge venv (numpy 2.5.4 / py3.13 / torch; MOSS pins numpy 1.26).",
-    "Weights land under C:\\forge\\voice\\models\\<engine>\\, never under the ComfyUI",
-    "models tree (these are not ComfyUI nodes). Nothing here is ever deleted:",
-    "deletion is the owner's call. The gates venv (faster-whisper small int8) is the",
-    "audition gate the P1 ladder is judged with: word recall + avg_logprob (Halo law:",
-    "recall >= 60% = PASS; voice_factory 2026-11-20) plus kit.analyze cpp/flatness/",
-    "peak/lufs on the rendered line.",
-    "Fetched by audio\\voice_fetch.py (public repos, anonymous), NOT by fetch_models.ps1.",
-    "Licences: Kokoro apache-2.0; Chatterbox MIT; MOSS-VoiceGenerator apache-2.0;",
-    "faster-whisper small MIT; fish s2-pro RESEARCH-ONLY (non-commercial) - its lanes",
-    "are marked licence-restricted in every card.",
-    "copy_from_halo rows are the owner's hand (SFTP from halo.home.lan / 192.168.1.228):",
-    "Halo already paid these bytes; this box does not re-download 11 GB to prove a path."
-  ],
-  "voice_hf": [
+ "_comment": [
+  "VOICE LANES (P1) model inventory. Plan and laws: C:\\forge\\kit\\AUDIO_FORGE.md",
+  "(lane map, VRAM law, voice weight policy). Row schema follows model_files.json:",
+  "repo + file + size_gb + why; 'dest' is the landed directory. Sizes read from the",
+  "Hugging Face tree API on 2026-12-16 (bytes), not from blogs.",
+  "VOICE LAW: every voice engine runs in its OWN venv under C:\\forge\\venv_voice\\,",
+  "started per job and stopped after - never resident, never idle-wheels, never in",
+  "the image-forge venv (numpy 2.5.4 / py3.13 / torch; MOSS pins numpy 1.26).",
+  "Weights land under C:\\forge\\voice\\models\\<engine>\\, never under the ComfyUI",
+  "models tree (these are not ComfyUI nodes). Nothing here is ever deleted:",
+  "deletion is the owner's call. The gates venv (faster-whisper small int8) is the",
+  "audition gate the P1 ladder is judged with: word recall + avg_logprob (Halo law:",
+  "recall >= 60% = PASS; voice_factory 2026-11-20) plus kit.analyze cpp/flatness/",
+  "peak/lufs on the rendered line.",
+  "Fetched by audio\\voice_fetch.py (public repos, anonymous), NOT by fetch_models.ps1.",
+  "Licences: Kokoro apache-2.0; Chatterbox MIT; MOSS-VoiceGenerator apache-2.0;",
+  "faster-whisper small MIT; fish s2-pro RESEARCH-ONLY (non-commercial) - its lanes",
+  "are marked licence-restricted in every card.",
+  "copy_from_halo rows are the owner's hand (SFTP from halo.home.lan / 192.168.1.228):",
+  "Halo already paid these bytes; this box does not re-download 11 GB to prove a path.",
+  "2026-12-17: fish-s2-pro and cosyvoice2 moved from a halo SFTP copy to hub pulls (the halo set never arrived; the hub has these bytes ungated). The rows keep their place in the copy_from_halo LIST and now carry repo/files/license so voice_fetch.py --check audits them."
+ ],
+ "voice_hf": [
+  {
+   "engine": "kokoro",
+   "repo": "onnx-community/Kokoro-82M-v1.0-ONNX",
+   "file": "onnx/model.onnx",
+   "size_gb": 0.326,
+   "dest": "C:\\forge\\voice\\models\\kokoro",
+   "why": "voice-bulk: 82M STFT-style TTS, 24 kHz, CPU (onnxruntime), 54 voices; the P1 first tooth (cheapest end-to-end audition)"
+  },
+  {
+   "engine": "kokoro",
+   "repo": "onnx-community/Kokoro-82M-v1.0-ONNX",
+   "file": "voices/<voice>.bin",
+   "size_gb": 0.0005,
+   "dest": "C:\\forge\\voice\\models\\kokoro\\voices",
+   "why": "one style vector per voice (522240 B each): fetch only the voices in use (the first set: af_heart af_nova af_sky bf_emma am_michael bm_george); model_fp16.onnx (0.163 GB) / model_q8f16.onnx (0.086 GB) are the RAM-frugal variants"
+  },
+  {
+   "engine": "chatterbox",
+   "repo": "ResembleAI/chatterbox",
+   "file": "t3_mtl23ls_v3.safetensors + s3gen_v3.safetensors + ve.safetensors + conds.pt + mtl_tokenizer.json + grapheme_mtl_merged_expanded_v1.json + Cangjie5_TC.json + tokenizer.json",
+   "size_gb": 3.23,
+   "dest": "C:\\forge\\voice\\models\\chatterbox",
+   "why": "voice-clone: Multilingual V3 - t3 2.144 GB + s3gen 1.056 GB + vocoder-embed 5.7 MB; MIT, clone from ~5 s reference, [laugh]/[whisper] tags; CUDA with CPU fallback"
+  },
+  {
+   "engine": "moss-voicegenerator",
+   "repo": "OpenMOSS-Team/MOSS-VoiceGenerator",
+   "file": "(whole repo: model.safetensors 4.228 GB + modeling/processing/inference custom code + tokenizer)",
+   "size_gb": 4.3,
+   "dest": "C:\\forge\\voice\\models\\moss-voicegenerator",
+   "why": "voice-design: 1.7B, text -> timbre+emotion with NO reference clip (design a voice from words); apache-2.0; custom_code repo, isolated py3.12 venv"
+  },
+  {
+   "engine": "whisper-gate",
+   "repo": "Systran/faster-whisper-small",
+   "file": "model.bin + config.json + tokenizer.json + vocabulary.txt",
+   "size_gb": 0.49,
+   "dest": "C:\\forge\\voice\\models\\whisper-small",
+   "why": "the P0/P1 gates row: word recall + avg_logprob of every rendered line (int8, CPU ~2 GB); the audition gate's ears; MIT"
+  }
+ ],
+ "voice_copy_from_halo": [
+  {
+   "engine": "fish-s2-pro",
+   "repo": "Imagilux/fishaudio-s2-pro",
+   "file": ".gitattributes + LICENSE.md + README.md + chat_template.jinja + codec.pth + config.json + model.pth + special_tokens_map.json + tokenizer.json + tokenizer_config.json",
+   "size_gb": 6.96,
+   "dest": "C:\\forge\\voice\\models\\fish-s2-pro",
+   "license": "fish-audio-research license (non-commercial, private lanes only)",
+   "why": "voice-acting lane: int8_convrot export, ungated mirror of the fish-audio S2 Pro research weights; model.pth 4.84 GB + codec.pth 1.78 GB land on the 2080 Ti (vendor bf16 floor 24 GB). Pulled by the hub lane (hf CLI, owner token) 2026-12-17: the halo SFTP set never landed and the hub has the same bytes ungated.",
+   "files": [
     {
-      "engine": "kokoro",
-      "repo": "onnx-community/Kokoro-82M-v1.0-ONNX",
-      "file": "onnx/model.onnx",
-      "size_gb": 0.326,
-      "dest": "C:\\forge\\voice\\models\\kokoro",
-      "why": "voice-bulk: 82M STFT-style TTS, 24 kHz, CPU (onnxruntime), 54 voices; the P1 first tooth (cheapest end-to-end audition)"
+     "path": ".gitattributes",
+     "bytes": 1619
     },
     {
-      "engine": "kokoro",
-      "repo": "onnx-community/Kokoro-82M-v1.0-ONNX",
-      "file": "voices/<voice>.bin",
-      "size_gb": 0.0005,
-      "dest": "C:\\forge\\voice\\models\\kokoro\\voices",
-      "why": "one style vector per voice (522240 B each): fetch only the voices in use (the first set: af_heart af_nova af_sky bf_emma am_michael bm_george); model_fp16.onnx (0.163 GB) / model_q8f16.onnx (0.086 GB) are the RAM-frugal variants"
+     "path": "LICENSE.md",
+     "bytes": 10360
     },
     {
-      "engine": "chatterbox",
-      "repo": "ResembleAI/chatterbox",
-      "file": "t3_mtl23ls_v3.safetensors + s3gen_v3.safetensors + ve.safetensors + conds.pt + mtl_tokenizer.json + grapheme_mtl_merged_expanded_v1.json + Cangjie5_TC.json + tokenizer.json",
-      "size_gb": 3.23,
-      "dest": "C:\\forge\\voice\\models\\chatterbox",
-      "why": "voice-clone: Multilingual V3 - t3 2.144 GB + s3gen 1.056 GB + vocoder-embed 5.7 MB; MIT, clone from ~5 s reference, [laugh]/[whisper] tags; CUDA with CPU fallback"
+     "path": "README.md",
+     "bytes": 3814
     },
     {
-      "engine": "moss-voicegenerator",
-      "repo": "OpenMOSS-Team/MOSS-VoiceGenerator",
-      "file": "(whole repo: model.safetensors 4.228 GB + modeling/processing/inference custom code + tokenizer)",
-      "size_gb": 4.30,
-      "dest": "C:\\forge\\voice\\models\\moss-voicegenerator",
-      "why": "voice-design: 1.7B, text -> timbre+emotion with NO reference clip (design a voice from words); apache-2.0; custom_code repo, isolated py3.12 venv"
+     "path": "chat_template.jinja",
+     "bytes": 4116
     },
     {
-      "engine": "whisper-gate",
-      "repo": "Systran/faster-whisper-small",
-      "file": "model.bin + config.json + tokenizer.json + vocabulary.txt",
-      "size_gb": 0.49,
-      "dest": "C:\\forge\\voice\\models\\whisper-small",
-      "why": "the P0/P1 gates row: word recall + avg_logprob of every rendered line (int8, CPU ~2 GB); the audition gate's ears; MIT"
+     "path": "codec.pth",
+     "bytes": 1871099728
+    },
+    {
+     "path": "config.json",
+     "bytes": 1863
+    },
+    {
+     "path": "model.pth",
+     "bytes": 5078844907
+    },
+    {
+     "path": "special_tokens_map.json",
+     "bytes": 101864
+    },
+    {
+     "path": "tokenizer.json",
+     "bytes": 12217872
+    },
+    {
+     "path": "tokenizer_config.json",
+     "bytes": 860832
     }
-  ],
-  "voice_copy_from_halo": [
+   ]
+  },
+  {
+   "engine": "cosyvoice2",
+   "repo": "FunAudioLLM/CosyVoice2-0.5B",
+   "file": ".gitattributes + CosyVoice-BlankEN/config.json + CosyVoice-BlankEN/generation_config.json + CosyVoice-BlankEN/merges.txt + CosyVoice-BlankEN/model.safetensors + CosyVoice-BlankEN/tokenizer_config.json + CosyVoice-BlankEN/vocab.json + README.md + campplus.onnx + config.json + configuration.json + cosyvoice2.yaml + flow.decoder.estimator.fp32.onnx + flow.pt + hift.pt + llm.pt + speech_tokenizer_v2.batch.onnx + speech_tokenizer_v2.onnx",
+   "size_gb": 4.86,
+   "dest": "C:\\forge\\voice\\models\\cosyvoice2",
+   "license": "apache-2.0",
+   "why": "instruct2 lane (free-text emotion/speed/volume per utterance): llm.pt + flow.pt + speech_tokenizer_v2.batch.onnx + the flow estimator; 4.52 GB. Pulled by the hub lane 2026-12-17 (iic/CosyVoice2-0.5B does not exist on the hub; FunAudioLLM/CosyVoice2-0.5B is the public canonical repo).",
+   "files": [
     {
-      "engine": "fish-s2-pro",
-      "source": "halo.home.lan (192.168.1.228): ~/voice-roleplay/checkpoints/s2-pro (11 GB bf16)",
-      "size_gb": 11.0,
-      "dest": "C:\\forge\\voice\\models\\fish-s2-pro",
-      "why": "voice-acting: best acting, richest inline tags ([whisper]/[laugh]/[pause]); RESEARCH-ONLY LICENCE (non-commercial, private lanes only); owner's hand over SFTP; the Imagilux int8 (~5.1 GB) is the CUDA fit on the 2080 Ti (vendor floor 24 GB bf16)"
+     "path": ".gitattributes",
+     "bytes": 1914
     },
     {
-      "engine": "cosyvoice2",
-      "source": "halo.home.lan: ~/voice-roleplay vendor weights (5.8 GB)",
-      "size_gb": 5.8,
-      "dest": "C:\\forge\\voice\\models\\cosyvoice2",
-      "why": "instruct2 lane (free-text emotion/speed/volume per utterance) from the Nov 2026 roster survey; optional P1 second engine - not on the owner's picked trio, listed so the bytes are known"
+     "path": "CosyVoice-BlankEN/config.json",
+     "bytes": 659
+    },
+    {
+     "path": "CosyVoice-BlankEN/generation_config.json",
+     "bytes": 242
+    },
+    {
+     "path": "CosyVoice-BlankEN/merges.txt",
+     "bytes": 1402109
+    },
+    {
+     "path": "CosyVoice-BlankEN/model.safetensors",
+     "bytes": 988097824
+    },
+    {
+     "path": "CosyVoice-BlankEN/tokenizer_config.json",
+     "bytes": 1287
+    },
+    {
+     "path": "CosyVoice-BlankEN/vocab.json",
+     "bytes": 2776833
+    },
+    {
+     "path": "README.md",
+     "bytes": 12073
+    },
+    {
+     "path": "campplus.onnx",
+     "bytes": 28303423
+    },
+    {
+     "path": "config.json",
+     "bytes": 2
+    },
+    {
+     "path": "configuration.json",
+     "bytes": 47
+    },
+    {
+     "path": "cosyvoice2.yaml",
+     "bytes": 7330
+    },
+    {
+     "path": "flow.decoder.estimator.fp32.onnx",
+     "bytes": 286317026
+    },
+    {
+     "path": "flow.pt",
+     "bytes": 450575567
+    },
+    {
+     "path": "hift.pt",
+     "bytes": 83390254
+    },
+    {
+     "path": "llm.pt",
+     "bytes": 2023316821
+    },
+    {
+     "path": "speech_tokenizer_v2.batch.onnx",
+     "bytes": 496095794
+    },
+    {
+     "path": "speech_tokenizer_v2.onnx",
+     "bytes": 496082973
     }
-  ]
+   ]
+  }
+ ]
 }

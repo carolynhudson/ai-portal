@@ -1,0 +1,14 @@
+{
+  "name": "music-lane",
+  "version": "1.0.0",
+  "description": "P2.5 pattern-music lane: strudel (JS TidalCycles) headless on Node; renderer for the audio door",
+  "type": "module",
+  "license": "UNLICENSED",
+  "private": true,
+  "dependencies": {
+    "@strudel/core": "1.3.0",
+    "@strudel/mini": "1.3.0",
+    "@strudel/webaudio": "1.4.0",
+    "node-web-audio-api": "2.3.0"
+  }
+}

@@ -1,0 +1,12 @@
+{
+ "smith": {
+  "channels": 1,
+  "len_s": 7.92,
+  "lufs": -21.95,
+  "path": "C:\\forge\\voice\\out\\p1_chatterbox\\clone_smith_designed.wav",
+  "peak_dbfs": -3.2088615048288083,
+  "registered": "2026-12-17T17:28:38",
+  "rms_dbfs": -22.594039523232112,
+  "sr": 24000
+ }
+}

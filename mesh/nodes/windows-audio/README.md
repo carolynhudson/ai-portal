@@ -38,6 +38,7 @@ no custom node installed; this box runs 0.43.0).
 | `audio\gm_ab.py` / `gm_ab.json` | the graph builder (the SA3 node set in code) + the A/B spec: arms, seeds, the 0-GPU replay loop |
 | `audio\accepted_corpus.json` / `ops_character.json` | measured tables: 35 accepted rows, 50 ops x 4 signal classes (dry/wet/delta) - the numbers the laws are cut on |
 | `audio\verify_dsp.py` | the gate suite (499 gates, 0 failed, ~35 s, 0 GPU) |
+| `music\music_render.mjs` + `dom_shim.mjs` + `package.json` | **the P2.5 music lane's renderer**: Node + pinned strudel (`@strudel/core 1.3.0`, `mini 1.3.0`, `webaudio 1.4.0`, `node-web-audio-api 2.3.0`), spec in / raw float WAV + report out. Install: `npm install` **in this folder** (the lockfile pins the versions), and Node >= 24 (this box runs 26). The door spawns it per job with an absolute `node.exe` path; `instruments.json` is the sample registry (`music_sample_register` writes it). The renderer is RAW on purpose - the door repairs, lands the loudness, gates (`AUDIO_FORGE.md`, P2.5) |
 | `audio\verify_door.py` | the door as a service: 34 MCP probes over HTTP, refusals included, exit = FAIL count |
 | `audio\verify_edit.py` | the editing lane: 14 probes that inject a named defect into accepted audio, ask the live door for the repair chain, and gate the answer (0 GPU) |
 | `audio\characterize.py` | regenerates `ops_character.json` / `accepted_corpus.json` when the op surface or the material changes |

@@ -498,14 +498,21 @@ def clip_stats(x):
             "peak": round(peak(x), 5)}
 
 
-def zero_runs(x, sr, min_ms=3.0):
+def zero_runs(x, sr, min_ms=3.0, max_spans=64):
     """Dropouts: runs of EXACT zeros at least `min_ms` long (a generated gap, a
     chopped splice), as (count, longest_ms). Digital silence inside an asset the
-    game wanted continuous is a generation failure no loudness number shows."""
+    game wanted continuous is a generation failure no loudness number shows.
+
+    `spans` (the mask, start/end in seconds) travels with the count because a
+    row that names a dropout is only half the job: `inpaint` repairs spans, and
+    inpaint with no spans is a no-op that leaves the zeros standing (measured on
+    the 2026-12-17 music loop render, where the repair ladder logged `inpaint`
+    and the 74 ms dropout walked out into the gate). One source of the mask, so
+    the repair sees exactly what the judge saw."""
     m = to_mono(_2d(x))
     z = (m == 0.0).astype(np.int8)
     if not z.any():
-        return {"runs": 0, "longest_ms": 0.0, "total_ms": 0.0}
+        return {"runs": 0, "longest_ms": 0.0, "total_ms": 0.0, "spans": []}
     d = np.diff(np.concatenate([[0], z, [0]]))
     starts = np.flatnonzero(d > 0)
     ends = np.flatnonzero(d < 0)
@@ -513,7 +520,11 @@ def zero_runs(x, sr, min_ms=3.0):
     keep = lens >= float(min_ms)
     return {"runs": int(keep.sum()),
             "longest_ms": round(float(lens.max()), 2) if lens.size else 0.0,
-            "total_ms": round(float(lens[keep].sum()) if keep.any() else 0.0, 2)}
+            "total_ms": round(float(lens[keep].sum()) if keep.any() else 0.0, 2),
+            "spans": [{"start_s": round(float(starts[i]) / float(sr), 5),
+                       "end_s": round(float(ends[i]) / float(sr), 5),
+                       "ms": round(float(lens[i]), 2)}
+                      for i in np.flatnonzero(keep)[:int(max_spans)]]}
 
 
 def dc_offset(x):
@@ -675,7 +686,8 @@ def defects(x, sr, ceiling_dbfs=-0.9, target_lufs=None, lufs_tol_db=1.0, is_loop
     gross = st["score"] >= 300.0 and st["slew"] >= 1.9 and st["max"] >= 0.02
     spike_z = st["z"] >= 200.0 and st["slew"] >= 0.6 and st["max"] >= 0.2
     if gross or spike_z:
-        rows.append({"kind": "click", "severity": "hard",
+        rows.append({"kind": "click", "severity": "hard", "slew": st["slew"],
+                     "score": st["score"], "z": st["z"],
                      "measured": "worst sample step x%s the median, slew %s (z %s, step %s)"
                                  % (f2(st["score"], 1), f2(st["slew"], 2), f2(st["z"], 1), f2(st["max"], 5)),
                      "at_s": st["at_s"],

@@ -63,6 +63,8 @@ import copy
 import glob
 import json
 import os
+import re
+import subprocess
 import sys
 import threading
 import time
@@ -906,6 +908,333 @@ def tool_getfile(a):
                     "a model's context"}
 
 
+# ------------------------------------------------------------------ P2.5 music lane
+# The pattern-music engine lives in C:\forge\music: strudel (the JS port of
+# TidalCycles) under Node, proven in the spike (bench #90, memory #443 carry the
+# wiring laws). Division of labour, same as the GPU lane: the renderer produces
+# RAW audio and owns NO loudness number; this door repairs, lands the loudness,
+# guards the ceiling, closes the loop, and gates - because DSP that runs door-side
+# is DSP that can be measured. Pure CPU lane: no lease, no engine, no VRAM.
+MUSIC_DIR = r"C:\forge\kit\music"      # git-tracked source; node_modules is a
+                                        # junction to C:\forge\music (npm install
+                                        # output stays out of history)
+NODE_EXE = r"C:\Program Files\nodejs\node.exe"
+RENDER_JS = os.path.join(MUSIC_DIR, "music_render.mjs")
+INSTRUMENTS = os.path.join(MUSIC_DIR, "instruments.json")
+MUSIC_TMP = r"C:\forge\music\tmp"      # scratch stays outside the repo
+MUSIC_LUFS = -16.0          # the music lane's rung; the door owns the number
+MUSIC_TOL_DB = 1.0
+MUSIC_TIMEOUT = 180.0
+MUSIC_CLICK_SLEW_MIN = 1.9  # the lane's click line, see _music_hard
+MUSIC_LOCK = threading.Lock()
+
+
+def _music_resolve(path, write=False):
+    """The music lane's sandbox. READ roots: the forge's voice renders (a designed
+    voice becomes a pattern instrument - the material of this lane), the music
+    project, the door's outputs, the kit dir. WRITE roots: music project and door
+    outputs. Same law as `_resolve`: a door that reads any path is a file
+    exfiltration tool."""
+    roots = ((MUSIC_DIR, OUT, AUDIO_DIR, r"C:\forge\ComfyUI\output") if write
+             else (r"C:\forge\voice\out", MUSIC_DIR, OUT, AUDIO_DIR,
+                   r"C:\forge\ComfyUI\output"))
+    p = os.path.abspath(str(path))
+    for r in roots:
+        rp = os.path.abspath(r)
+        if p == rp or p.startswith(rp + os.sep):
+            if not write and not os.path.exists(p):
+                raise ValueError("no such file under the music lane roots: %s" % p)
+            return p
+    raise ValueError("path is outside the music lane %s roots (%s): %s"
+                     % ("write" if write else "read", ", ".join(roots), p))
+
+
+def _load_instruments():
+    try:
+        with open(INSTRUMENTS, "r", encoding="utf-8") as fh:
+            return json.load(fh)
+    except Exception:                                          # noqa: BLE001
+        return {}
+
+
+def _save_instruments(d):
+    os.makedirs(MUSIC_DIR, exist_ok=True)
+    tmp = INSTRUMENTS + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(d, fh, indent=1, sort_keys=True)
+    os.replace(tmp, INSTRUMENTS)
+
+
+def tool_music_samples(a):
+    inst = _load_instruments()
+    return {"instruments": inst, "builtin_voices": ["kick", "snare", "hat"],
+            "strudel_synths": ["saw", "sine"],
+            "law": "manual mode plays kick/snare/hat (synthesized) + registered forge "
+                   "wavs; strudel mode plays registered synths; sample-pack names "
+                   "(bd, sn, hh, ...) are CDN sample files and are REFUSED offline; "
+                   "a suffix on an instrument is semitones (smith:3 = +3 st)"}
+
+
+def tool_music_sample_register(a):
+    """A forge render (voice line, SFX, anything on disk) becomes a NAMED pattern
+    instrument. Registration measures the file, so the registry answers 'what am I
+    putting in the mix' without a decode."""
+    name = re.sub(r"[^A-Za-z0-9_-]", "", str(a.get("name") or ""))
+    if not name:
+        raise ValueError("music_sample_register needs a name (letters/digits/_/-)")
+    path = _music_resolve(a["path"])
+    x, sr = kit.load(path)
+    m = _measure(x, sr)
+    entry = {"path": path, "sr": int(sr),
+             "channels": int(np.atleast_2d(x).shape[0]),
+             "len_s": round(kit.dur(x, sr), 3),
+             "peak_dbfs": kit.peak_dbfs(x), "rms_dbfs": kit.rms_dbfs(x),
+             "lufs": m.get("lufs"),
+             "registered": time.strftime("%Y-%m-%dT%H:%M:%S")}
+    inst = _load_instruments()
+    inst[name] = entry
+    _save_instruments(inst)
+    return {"name": name, "instrument": entry,
+            "law": "registration measures the file and names it to the pattern "
+                   "language; the renderer decodes at render time, so the file "
+                   "stays on disk (deletion is the owner's call)"}
+
+
+def _music_hard(rows):
+    """The music lane's hard-row law, measured on the first P2.5 renders (a kick
+    grid and a saw bed, 2026-12-17): the kit's click law has a z arm (z>=200,
+    slew>=0.6) calibrated on one-shot SFX, and HERE it fires on the product - a
+    kick's onset (z 270.1, slew 1.10, the 2.5 s hit) and a 100 Hz saw's edge
+    (z 2565.8, slew 1.00) are transients, not faults, and declicking them eats
+    the drums. The signature that law was written for is the slew-SATURATED
+    discontinuity: the gross arm's own floor, slew >= 1.9 (an injected
+    one-sample click measures 2.0, the accepted SFX corpus tops out at 1.983).
+    So the lane fails a click row only at slew >= 1.9 and carries the rest as
+    evidence - the severity law applied to a lane, not a new number."""
+    hard = []
+    for r in rows:
+        if str(r.get("severity")) != "hard":
+            continue
+        if r.get("kind") == "click" and r.get("slew") is not None \
+                and float(r["slew"]) < MUSIC_CLICK_SLEW_MIN:
+            continue
+        hard.append(r)
+    return hard
+
+
+def _music_zero_spans(x, sr, min_ms=3.0):
+    """The dropout law's mask, in the shape inpaint reads. `defects` names a
+    dropout (zero_runs counts it) but inpaint needs SPANS, and inpaint with no
+    spans is a no-op that leaves the row standing - measured on the first loop
+    render, where the ladder logged `inpaint` and the zeros stayed put.
+    Zero runs are one channel's truth, so the mask comes from the mono judge,
+    exactly the signal `defects` judged."""
+    z = kit.zero_runs(kit.to_mono(x), sr, min_ms=min_ms)
+    spans = z.get("spans") or z.get("list") or []
+    out = []
+    for s in spans:
+        if isinstance(s, dict):
+            out.append([s.get("start_s", s.get("t0")), s.get("end_s", s.get("t1"))])
+        else:
+            out.append(list(s))
+    return [s for s in out if s[0] is not None and s[1] is not None]
+
+
+def tool_music_render(a):
+    """Pattern in, gated WAV out. The renderer (Node/strudel) is RAW; the door
+    repairs (declip when the raw clipped), lands the loudness (mix_level, the
+    repair-before-gain law), guards the ceiling (true_peak_limit), optionally
+    closes the loop (loop_close_best + seam gates), and answers with the gate
+    list like every other render lane."""
+    tracks = a.get("tracks")
+    mini_arg = a.get("mini")
+    if not tracks and not mini_arg:
+        raise ValueError("music_render needs mini (one pattern) or tracks "
+                         "[{mini, fx?, gain?}]")
+    mode = str(a.get("mode") or "strudel")
+    if mode not in ("strudel", "manual"):
+        raise ValueError("mode is 'strudel' (registered synths) or 'manual' "
+                         "(instruments + built-in voices), not %r" % mode)
+    seconds = float(a.get("seconds") or 8.0)
+    if not 1.0 <= seconds <= 300.0:
+        raise ValueError("seconds %s outside 1..300" % seconds)
+    cps = float(a.get("cps") or 2.0)
+    if not 0.1 <= cps <= 16.0:
+        raise ValueError("cps %s outside 0.1..16" % cps)
+    target = float(a.get("target_lufs") if a.get("target_lufs") is not None
+                   else MUSIC_LUFS)
+    ceiling = float(a.get("ceiling_dbfs") if a.get("ceiling_dbfs") is not None
+                    else -0.9)
+    inst = _load_instruments()
+    spec = {"mode": mode,
+            "tracks": tracks if tracks else [{"mini": mini_arg}],
+            "cps": cps, "seconds": seconds, "sr": 48000,
+            "seed": int(a.get("seed") or 0),
+            "fx": a.get("fx") or {},
+            "instruments": dict((k, v["path"]) for k, v in inst.items()
+                                if v.get("path"))}
+    if not MUSIC_LOCK.acquire(blocking=False):
+        STATS["refusals"] += 1
+        return {"verdict": "BUSY",
+                "reason": "the music lane renders one pattern at a time (CPU graph)"}
+    try:
+        os.makedirs(MUSIC_TMP, exist_ok=True)
+        stamp = time.strftime("%Y%m-%d-%H%M%S")
+        spec_p = os.path.join(MUSIC_TMP, "job-%s.json" % stamp)
+        raw_p = os.path.join(MUSIC_TMP, "raw-%s.wav" % stamp)
+        rep_p = os.path.join(MUSIC_TMP, "rep-%s.json" % stamp)
+        with open(spec_p, "w", encoding="utf-8") as fh:
+            json.dump(spec, fh)
+        t0 = time.time()
+        try:
+            cp = subprocess.run(
+                [NODE_EXE, RENDER_JS, "--spec", spec_p, "--out", raw_p,
+                 "--report", rep_p],
+                capture_output=True, timeout=float(a.get("timeout") or MUSIC_TIMEOUT))
+        except FileNotFoundError:
+            raise ValueError("node runtime not found at %s (the music lane's "
+                             "dependency)" % NODE_EXE)
+        except subprocess.TimeoutExpired:
+            raise ValueError("render timed out (timeout %s s)" %
+                             (a.get("timeout") or MUSIC_TIMEOUT))
+        try:
+            rep = json.load(open(rep_p, encoding="utf-8"))
+        except Exception:                                      # noqa: BLE001
+            rep = {"errors": ["renderer produced no report"]}
+        if cp.returncode != 0 or not os.path.exists(raw_p):
+            tail = (cp.stderr or b"").decode(errors="replace")[-400:]
+            raise ValueError("renderer rc=%s: %s | stderr tail: %s"
+                             % (cp.returncode,
+                                "; ".join(rep.get("errors") or [])[:400], tail))
+        STATS["edits"] += 1
+        x, sr = kit.load(raw_p)
+        before = _measure(x, sr)
+        # REPAIR FIRST (the P0 law, voice-lane edition): judge the raw, repair by the
+        # named kind, re-judge - gain comes AFTER. Saw waves click and cropped loops
+        # drop out; the ladder is measured, not invented: declip for rails, declick
+        # for transients, inpaint neighbour for zero runs.
+        repairs = []
+        repair_rep = {}
+        for _round in range(3):
+            rrows = kit.defects(kit.to_mono(x), sr, ceiling_dbfs=ceiling,
+                                is_loop=bool(a.get("loop")))
+            kinds = set(str(r.get("kind")) for r in _music_hard(rrows))
+            if "clipping" in kinds:
+                crep = {}
+                x = kit.apply_op("declip", x, sr, {}, report_out=crep)
+                repairs.append("declip"); repair_rep["declip"] = crep; continue
+            if "click" in kinds:
+                crep = {}
+                x = kit.apply_op("declick", x, sr, {}, report_out=crep)
+                repairs.append("declick"); repair_rep["declick"] = crep; continue
+            if "dropout" in kinds:
+                spans = _music_zero_spans(x, sr)
+                if not spans:
+                    break                            # row without a mask: stop, report it
+                irep = {}
+                x = kit.apply_op("inpaint", x, sr,
+                                 {"mode": "neighbour", "spans": spans}, report_out=irep)
+                repairs.append("inpaint(%d)" % len(spans))
+                repair_rep["inpaint"] = irep; continue
+            break
+        # THE LOOP CLOSES BEFORE THE GAIN. Cropping to a period changes WHAT PLAYS,
+        # so the loudness has to land on the material the game loops (measured on
+        # the first loop render: closing after mix_level left the LUFS gate judging
+        # a file the gain never saw).
+        looprep = None
+        if a.get("loop"):
+            d = _load_spec(SPEC_AB)["defaults"]
+            y, looprep = kit.loop_close_best(
+                x, sr, ladder=tuple(d["ladder_s"]),
+                min_s=float(d["loop_min_s_frac"]) * kit.dur(x, sr),
+                crops=int(d["loop_crops"]), crop_sep=float(d["loop_crop_sep_s"]),
+                tie=float(d["loop_tie"]), step_max=float(d["loop_level_step_db_max"]),
+                slope_max=float(d["loop_join_slope_max"]),
+                wrap_max_db=float(d["loop_wrap_db_max"]),
+                corr_min=float(d["loop_period_corr_min"]), prefer="long")
+            x = y
+            # The report is a tree (every crop tried, every ladder rung); the door
+            # echoes the receipt, not the tree.
+            looprep = {k: looprep.get(k) for k in
+                       ("lag", "corr", "found", "cropped", "dur_crop", "fade_s",
+                        "dur_out", "step_db_crop", "step_db_out", "join_slope",
+                        "wrap_db", "score", "limit", "n_crops")}
+        # Transient music has an SFX-sized crest problem: landing -16 LUFS under the
+        # -0.9 ceiling needs crest <= 15.1 dB, and a drum beat arrives at ~18.5. The
+        # compressor pays the crest cost (opt-out comp:false); kit.drc MEASURES the
+        # dynamic-range price before/after (the loudness ladder is one gain per
+        # asset - the spread left between loud and quiet is the honest receipt).
+        comprep = {"applied": False}
+        if a.get("comp", True):
+            params = a.get("comp_params") or {"thresh_db": -18.0, "ratio": 3.0,
+                                              "attack_ms": 8.0, "release_ms": 120.0}
+            pre = kit.drc(x, sr)
+            crep = {}
+            x = kit.apply_op("compress", x, sr, params, report_out=crep)
+            post = kit.drc(x, sr)
+            comprep = {"applied": True, "params": params, "range_in": pre,
+                       "range_out": post, "report": crep}
+        mixrep = {}
+        x = kit.apply_op("mix_level", x, sr, {"target": target,
+                                              "ceiling_dbfs": ceiling},
+                         report_out=mixrep)
+        x = kit.apply_op("true_peak_limit", x, sr, {"ceiling_dbfs": ceiling})
+        out = _out_path("music-" + str(a.get("name") or mode))
+        kit.save(out, x, sr=sr, rate=sr)
+        final, fsr = kit.load(out)
+        mono = kit.to_mono(final)
+        rows = kit.defects(mono, fsr, ceiling_dbfs=ceiling, target_lufs=target,
+                           is_loop=bool(a.get("loop")))
+        # gate v2 severity law: HARD rows are defects, soft rows are repair leads,
+        # info rows (worst_step on transient material) travel as evidence. The
+        # music lane grades the click row by slew (_music_hard: a kick onset is
+        # the product, a slew-saturated step is a fault).
+        hard_rows = _music_hard(rows)
+        m = _measure(final, fsr)
+        tp = kit.true_peak_dbfs(final, fsr)
+        cs2 = kit.clip_stats(final)
+        lufs = m.get("lufs")
+        gates = [
+            ("events", rep.get("events"), "> 0", (rep.get("events") or 0) > 0),
+            ("true_peak", round(tp, 2), "<= %s dBFS" % ceiling, tp <= ceiling),
+            ("lufs", lufs, "%s +/- %s" % (target, MUSIC_TOL_DB),
+             lufs is not None and abs(lufs - target) <= MUSIC_TOL_DB),
+            ("clipping", cs2.get("clipped"), "0 samples", cs2.get("clipped") == 0),
+            ("defects", sorted(set("%s/%s" % (r["kind"], r["severity"])
+                                   for r in hard_rows)),
+             "no hard defect rows", not hard_rows),
+        ]
+        if a.get("loop"):
+            al = kit.analyze(mono, fsr, is_loop=True)
+            wrap = (al.get("loop_wrap") or {}).get("max_step_db")
+            sag = al.get("sag_db")
+            d = _load_spec(SPEC_AB)["defaults"]
+            gates.append(("loop_wrap", wrap, "<= %s dB" % d["loop_wrap_db_max"],
+                          wrap is not None and wrap <= float(d["loop_wrap_db_max"])))
+            gates.append(("loop_sag", sag, ">= %s dB" % d["loop_sag_db_max"],
+                          sag is not None and sag >= float(d["loop_sag_db_max"])))
+        failed = [g for g in gates if not g[3]]
+        verdict = "PASS" if not failed else "FAIL"
+        STATS["last_job"] = {"id": os.path.basename(out), "mode": mode,
+                             "verdict": verdict, "wall_s": round(time.time() - t0, 2)}
+        return {"out": out, "verdict": verdict, "gates": _gates_json(gates),
+                "n_gates": len(gates), "n_failed": len(failed),
+                "measured": m, "raw": raw_p, "raw_measured": before,
+                "events": rep.get("events"), "sounds": rep.get("sounds"),
+                "mode": mode, "cps": cps, "seconds": seconds,
+                "seed": spec["seed"], "spec_tracks": spec["tracks"],
+                "fx": spec["fx"], "repairs": repairs, "repair_report": repair_rep,
+                "comp_report": comprep, "mix_report": mixrep,
+                "loop": looprep,
+                "wall_s": round(time.time() - t0, 2),
+                "law": "the renderer is raw (peak +3 dBFS raws are normal); the "
+                       "door repairs before the gain, lands target_lufs by "
+                       "mix_level, caps the true peak, closes loops by the seam "
+                       "law, and every gate travels with its measurement"}
+    finally:
+        MUSIC_LOCK.release()
+
+
 TOOLS = {
     "audio_health": {"description": "Measured state: engine, VRAM (DEVICE free from "
                      "the node's nvml lease authority = the commit budget; the engine "
@@ -1061,6 +1390,46 @@ TOOLS = {
                    "schema": {"type": "object", "properties": {}},
                    "fn": lambda a: {"freed": engine_free(),
                                     "state": engine_status()}},
+    "music_samples": {"description": "The music lane's instrument table: registered "
+                      "forge wavs (measured at register time), the built-in manual-mode "
+                      "voices (kick/snare/hat), the strudel synths (saw/sine), and the "
+                      "offline law (CDN sample-pack names refused; suffix = semitones). "
+                      "args: {}",
+                      "schema": {"type": "object", "properties": {}},
+                      "fn": tool_music_samples},
+    "music_sample_register": {"description": "Name a file as a pattern instrument: a "
+                              "forge voice render or SFX becomes an instrument a pattern "
+                              "can play (manual mode). Measured at registration (len, "
+                              "peak, LUFS, sr). args: {name, path}. The path is "
+                              "sandboxed (voice out, music project, door outputs).",
+                              "schema": {"type": "object", "required": ["name", "path"],
+                                         "properties": {"name": {"type": "string"},
+                                                        "path": {"type": "string"}}},
+                              "fn": tool_music_sample_register},
+    "music_render": {"description": "Pattern music, CPU lane, gated, in ONE call: "
+                     "mini-notation through strudel (mode strudel: synths + FX) or the "
+                     "own graph (mode manual: kick/snare/hat + registered forge wavs, "
+                     "seeded noise, delay bus). The renderer is RAW; the door repairs, "
+                     "lands target_lufs (-16 default, the door owns the number), caps "
+                     "the true peak (-0.9), optionally closes the loop by the seam law, "
+                     "and returns the gate list. args: {mini? | tracks?: [{mini, fx?, "
+                     "gain?}], mode?, cps? (0.1..16), seconds? (1..300), seed?, fx?: "
+                     "{delay_wet, delay_time, feedback}, loop?, target_lufs?, "
+                     "ceiling_dbfs?, name?, timeout?}. Mini 1.3 grammar: 'x(4,1)' stutters, "
+                     "'x(4)' is a parse error; 'name:3' = +3 semitones.",
+                     "schema": {"type": "object", "properties": {
+                         "mini": {"type": "string"},
+                         "tracks": {"type": "array", "items": {"type": "object"}},
+                         "mode": {"type": "string", "enum": ["strudel", "manual"]},
+                         "cps": {"type": "number"}, "seconds": {"type": "number"},
+                         "seed": {"type": "integer"},
+                         "fx": {"type": "object"},
+                         "loop": {"type": "boolean"},
+                         "target_lufs": {"type": "number"},
+                         "ceiling_dbfs": {"type": "number"},
+                         "name": {"type": "string"},
+                         "timeout": {"type": "number"}}},
+                     "fn": tool_music_render},
 }
 for _k, _v in TOOLS.items():
     _v.setdefault("schema", {"type": "object", "properties": {}})
